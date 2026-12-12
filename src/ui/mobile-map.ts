@@ -20,7 +20,8 @@ export function mountMobileMap(onViewport: (viewport: MapViewport | null) => voi
   const goal = find('goal'), bonus = find('bonusGoal'), backdrop = find('mapBackdrop');
   const toggles = { info: find('mapInfoToggle'), actions: find('mapActionsToggle') };
   const drawers = { info: find('mapInfoDrawer'), actions: find('mapActionsDrawer') };
-  const positions = [info, hud, menu, goal, bonus].map(element => {
+  const mini = find('miniBtn');
+  const positions = [info, hud, menu, goal, bonus, mini].map(element => {
     const home = document.createComment('');
     element.before(home);
     return { element, home };
@@ -64,7 +65,7 @@ export function mountMobileMap(onViewport: (viewport: MapViewport | null) => voi
     for (const toggle of Object.values(toggles)) toggle.hidden = !layout.matches;
     if (layout.matches) {
       drawers.info.append(goal, bonus, info);
-      if (portrait.matches) { positions[1].home.after(hud); drawers.actions.append(menu); } else drawers.actions.append(hud, menu);
+      if (portrait.matches) { positions[1].home.after(hud); drawers.actions.append(menu, mini); } else { positions[5].home.after(mini); drawers.actions.append(hud, menu); }
       show(wanted() ?? manual);
       measure();
     } else {

@@ -301,15 +301,38 @@ export function reachable(s: State, u: Unit, mov = moveOf(u), ignoreUnits = fals
   return { cost, prev };
 }
 
-/** Tiles the unit may end its move on (reachable and not occupied by someone else). */
-export function stopTiles(s: State, u: Unit) {
+function filterStops(s: State, u: Unit, reachableKeys: Iterable<string>) {
   const out = new Set<string>();
-  for (const k of reachable(s, u).cost.keys()) {
+  for (const k of reachableKeys) {
     const [x, y] = k.split(',').map(Number);
     const o = unitAt(s, x, y);
     if (!o || o === u) out.add(k);
   }
   return out;
+}
+
+/** Tiles the unit may end its move on (reachable and not occupied by someone else). */
+export function stopTiles(s: State, u: Unit) {
+  return filterStops(s, u, reachable(s, u).cost.keys());
+}
+
+/** Legal stops and their least-cost routes from the same movement search. */
+export function moveRoutes(s: State, u: Unit) {
+  const { cost, prev } = reachable(s, u);
+  const stops = filterStops(s, u, cost.keys());
+  return {
+    stops,
+    pathTo(x: number, y: number): Tile[] | null {
+      const end = key(x, y);
+      if (!stops.has(end)) return null;
+      const path: Tile[] = [];
+      for (let k: string | undefined = end; k !== undefined; k = prev.get(k)) {
+        const [tx, ty] = k.split(',').map(Number);
+        path.push([tx, ty]);
+      }
+      return path.reverse();
+    },
+  };
 }
 
 export const inRange = (w: Weapon, d: number) => d >= w.rng[0] && d <= w.rng[1];

@@ -597,10 +597,28 @@
     #help, #snd { padding: 8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px)); }
     .helpHead { position: sticky; top: 0; background: #262238; z-index: 1; padding-block: 4px; }
   }
+  #miniBtn { min-height: 40px; padding: 4px 9px; font-size: 13px; }
+  #miniDialog, #slotDialog { width: min(590px, 94vw); max-height: 94vh; max-height: 94dvh; border: 1px solid #897247;
+    padding: 0; border-radius: 12px; color: var(--ink); background: var(--panel); box-shadow: 0 12px 40px #0008; }
+  #miniDialog::backdrop, #slotDialog::backdrop { background: #080710bf; }
+  #miniDialog header, #slotDialog header { display: flex; justify-content: space-between; align-items: center;
+    color: var(--gold); padding: 6px 14px; border-bottom: 1px solid var(--line); }
+  #miniDialog button, #slotDialog button { min-height: 44px; padding: 6px 12px; font-size: 14px; }
+  #miniCanvas { display: block; margin: 8px auto 0; max-width: 95%; max-height: calc(90vh - 110px);
+    max-height: calc(90dvh - 110px); cursor: crosshair; touch-action: manipulation; }
+  #miniDialog p { text-align: center; font-size: 13px; margin: 6px 0 10px; }
+  #miniDialog span { color: var(--ally); } #miniDialog em { color: var(--foe); font-style: normal; }
+  #slotDialog[open] { display: flex; flex-direction: column; }
+  #slotList { overflow: auto; overscroll-behavior: contain; padding: 8px 16px 12px; font-size: 14px; }
+  .slotNote, .slotStatus { margin: 4px 0 8px; } .slotStatus { color: var(--gold); }
+  .slotRow { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
+  .slotMeta { white-space: pre-line; line-height: 1.6; }
+  .slotActions { display: flex; flex-wrap: wrap; gap: 8px; }
+  @media (max-width: 560px) { .campBtns button { flex: 1 1 85px; padding-inline: 4px; font-size: 13px; } }
 </style>
 
 <main id="app">
-  <header id="hud"><span id="chTitle"></span><span class="hudR"><span id="turn"></span><span class="hudBreak"></span><button id="gridBtn" class="gridBtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM9.33 4v16M14.67 4v16M4 9.33h16M4 14.67h16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>格子</span></button><button id="speedBtn" class="gridBtn" type="button" aria-pressed="false"></button><button class="sndBtn" type="button"></button><button class="helpBtn" type="button" aria-label="あそびかた">？</button></span></header>
+  <header id="hud"><span id="chTitle"></span><span class="hudR"><span id="turn"></span><span class="hudBreak"></span><button id="miniBtn" type="button" aria-haspopup="dialog">全体図</button><button id="gridBtn" class="gridBtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM9.33 4v16M14.67 4v16M4 9.33h16M4 14.67h16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>格子</span></button><button id="speedBtn" class="gridBtn" type="button" aria-pressed="false"></button><button class="sndBtn" type="button"></button><button class="helpBtn" type="button" aria-label="あそびかた">？</button></span></header>
   <div id="stage"><canvas id="cv" width="1440" height="960"></canvas><div id="banner" hidden></div>
     <button id="rushBtn" type="button" hidden>早送り ▶▶</button>
     <div id="tut" hidden><p id="tutText"></p><div class="tutBtns"><button id="tutSkip" type="button">説明を飛ばす</button><button id="tutNext" type="button" class="primary">次へ</button></div></div>
@@ -631,6 +649,7 @@
     <div id="campBody"></div>
     <div class="campBtns" id="campBtns">
       <button id="btnNext" class="primary">次の章へ</button>
+      <button id="campSlots" type="button" aria-haspopup="dialog">セーブ管理</button>
       <button id="btnToTitle">タイトルへ</button>
     </div>
   </div>
@@ -652,6 +671,16 @@
   <button id="dlgSkip" type="button">スキップ ▶▶</button>
 </div>
 
+<dialog id="miniDialog" aria-labelledby="miniTitle">
+  <header><strong id="miniTitle">全体図</strong><button id="miniClose" type="button">閉じる</button></header>
+  <canvas id="miniCanvas" aria-label="地図をタップして表示位置を移動"></canvas>
+  <p>地図をタップして移動　<span>青＝味方</span>　<em>赤＝敵</em></p>
+</dialog>
+<dialog id="slotDialog" aria-labelledby="slotHeading">
+  <header><strong id="slotHeading">セーブ管理</strong><button id="slotClose" type="button">閉じる</button></header>
+  <div id="slotList"></div>
+</dialog>
+
 <dialog id="dialogueLog" aria-labelledby="logHeading">
   <header><strong id="logHeading">会話履歴</strong><button id="closeDialogueLog" type="button">閉じる</button></header>
   <div id="logLines" tabindex="0"></div>
@@ -670,6 +699,7 @@
   <div id="titleMain" class="btns">
     <button id="btnNew" class="primary">はじめから</button>
     <button id="btnLoad" hidden>つづきから</button>
+    <button id="titleSlots" type="button" aria-haspopup="dialog">セーブ管理</button>
     <button id="btnGallery" hidden>鑑賞（会話・背景・曲）</button>
   </div>
   <div id="diffPick" class="btns wide" hidden>

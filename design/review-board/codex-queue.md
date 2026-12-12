@@ -34,6 +34,7 @@
 | Q-14 | **脇役の立ち絵**（hanna、toto、belt、adventurer、bandit、soldier、surveyor、envoy、beastkid、refugee_m、refugee_f）。詳細は BOARD 15:10 | `assets/portraits/` | 仲間の立ち絵と画風が同じ | 完了（21枚採用・配布済み。難民2枚は使用台詞待ち、4097aff） |
 | Q-15 | スマホの地図操作とチュートリアル | src/main.ts・src/ui/map-gestures.ts・src/ui/help.ts・src/index.html | ピンチ、ドラッグ、誤操作防止 | 実装済み。Chrome模擬入力と自動検証を実施。実機は未確認 |
 | Q-16 | 会話中の履歴 | src/ui/dialogue.ts・src/ui/dialogue-log.ts・src/index.html | 表示済み台詞だけを読み返し、同じ位置に戻る | 実装済み。Chromeで序章、回帰テストで分岐・スキップを確認。全場面未確認 |
+| Q-17 | 全体図・経路矢印・戦闘演出・自動セーブの控え3枠 | src/main.ts・ui・render・logic.ts・play/index.html | 地図移動・経路・結果表示・保存と復元 | 実装済み。全10章の経路と再開処理を自動検証。実機・復元後の表示・戦闘演出の目視は未確認 |
 
 ## 決まり（再掲）
 

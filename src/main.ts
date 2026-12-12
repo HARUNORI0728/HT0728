@@ -31,6 +31,12 @@ import { audio } from './audio/engine';
 import { chooseMapTrack, engagedBoss, openingTrack, restoresMapTrack } from './audio/map-track';
 import { mountAudioUi } from './audio/ui';
 import { mountMobileMap, type MapViewport } from './ui/mobile-map';
+import { mountMinimap } from './ui/minimap';
+import { mountSaveSlots } from './ui/save-slots';
+import { moveRoutes } from './logic';
+import { drawRoute } from './render/route';
+import { drawImpact, type Impact } from './render/impact';
+import type { Tile } from './data';
 import { mountMapGestures } from './ui/map-gestures';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -83,6 +89,10 @@ function toggleDanger() {
   audio.sfx('cursor');
   idle();
 }
+let routes: ReturnType<typeof moveRoutes> | null = null;
+let route: Tile[] | null = null;
+let impact: Impact | null = null;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let origin = { x: 0, y: 0 }, targets: Unit[] = [], curW = '';
 const offs = new Map<number, { dx: number; dy: number }>();
 const shownHp = new Map<number, number>();
@@ -164,6 +174,7 @@ function moveMobileMap(from: ViewPoint, to: ViewPoint, zoom: number) {
   const rect = cv.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
   cameraPan++;
+  if (mode === 'move') route = null;
   // Convert the old and new finger centers to map-pixel offsets so the same point stays under them.
   const x = cam.x + (from.x - rect.left) / rect.width * VW;
   const y = cam.y + (from.y - rect.top) / rect.height * VH;
@@ -434,6 +445,7 @@ function render(now = performance.now()) {
     if (auto && (mode === 'target' || mode === 'heal')) for (const c of auto.cands) if (c !== auto.cands[auto.idx]) tile(key(c.x, c.y), 'move', 0.5);
     if (mode === 'target') for (const t of targets) tile(key(t.x, t.y), 'target', t === picked ? 1 : pulse);
     if (mode === 'heal') for (const t of targets) tile(key(t.x, t.y), 'heal', t === picked ? 1 : pulse);
+    if (route && sel && (mode !== 'busy' || offs.has(sel.uid))) drawRoute(ctx, route);
     // units, back to front
     const shown = S.units.filter(u => (shownHp.get(u.uid) ?? u.hp) > 0 && (!u.left || leaving.has(u.uid)))
       .map(u => { const o = offs.get(u.uid); return { u, px: u.x * T + (o?.dx ?? 0), py: u.y * T + (o?.dy ?? 0) }; })
@@ -446,6 +458,7 @@ function render(now = performance.now()) {
     }
     // 未開封の宝箱・檻にユニットが立っていると絵が隠れるので、足もとに小さな印を重ねる
     for (const { v, open } of shownVisits(S)) if (!open && unitAt(S, v.x, v.y)) drawVisitBadge(ctx, v.kind, v.x, v.y, sec);
+    if (impact && !drawImpact(ctx, impact, now)) impact = null;
     const cur = picked ?? sel ?? inspect;
     if (cur && cur.hp > 0) drawCursor(ctx, cur.x, cur.y, sec);
     else if (probe && mode === 'idle') drawCursor(ctx, probe.x, probe.y, sec);
@@ -479,6 +492,24 @@ function makeTopPad(terrain: HTMLCanvasElement) {
   return c;
 }
 function float(u: Unit, text: string, color: string) { floats.push({ x: u.x * T + T / 2, y: u.y * T + T * 0.12, text, color, t: FLOAT_LIFE }); }
+// Keep the planned route visible until the action is committed or cancelled.
+async function moveSelected(u: Unit, x: number, y: number) {
+  route = routes?.pathTo(x, y) ?? null;
+  if (!route || route.length < 2 || fast() || reducedMotion.matches) {
+    u.x = x; u.y = y;
+    return;
+  }
+  const path = route;
+  u.x = x; u.y = y;
+  const steps = Math.min(24, 6 + 3 * path.length);
+  for (let i = 0; i < steps; i++) {
+    const n = i / steps * (path.length - 1), j = Math.floor(n), t = n - j;
+    const [ax, ay] = path[j], [bx, by] = path[j + 1];
+    offs.set(u.uid, { dx: (ax + (bx - ax) * t - x) * T, dy: (ay + (by - ay) * t - y) * T });
+    await sleep(16);
+  }
+  offs.delete(u.uid);
+}
 async function tween(u: Unit, x: number, y: number) {
   const o = { dx: (u.x - x) * T, dy: (u.y - y) * T };
   u.x = x; u.y = y;
@@ -672,6 +703,7 @@ const turnTalks = () => runTalks(dueTalks(S, w => w.type === 'turn' && w.turn ==
 
 // ---------- player flow ----------
 function idle() {
+  routes = route = null;
   mode = 'idle'; sel = picked = null; targets = []; probe = null; auto = null;
   if (!inspect) { stops = new Set(); threat = new Set(); }
   hud();
@@ -727,7 +759,8 @@ function selectUnit(u: Unit) {
   audio.sfx('select');
   sel = u; inspect = picked = null; origin = { x: u.x, y: u.y };
   void follow([u], 0);
-  stops = stopTiles(S, u); threat = threatTiles(S, u, stops); mode = 'move'; auto = null;
+  routes = moveRoutes(S, u); route = null;
+  stops = routes.stops; threat = threatTiles(S, u, stops); mode = 'move'; auto = null;
   info(`<p class="hint selHint">光ったマスで移動。赤い範囲の敵をタップすると自動で近づいて攻撃の予測。同じユニットか範囲の外をタップで解除。</p>${unitHtml(u)}`);
   menu([['選択解除', idle, 'back'], ['その場で行動', () => { u.mv = 0; openMenu(); }]]);
 }
@@ -783,7 +816,7 @@ async function autoPlace(i: number) {
   const a = auto!, u = sel!, c = a.cands[i];
   a.idx = i; mode = 'busy';
   if (c.x !== u.x || c.y !== u.y) audio.sfx('move');
-  await tween(u, c.x, c.y);
+  await moveSelected(u, c.x, c.y);
   u.mv = dist(origin, c); curW = c.wid; targets = [a.t]; picked = null;
   if (a.kind === 'atk') { mode = 'target'; pickTarget(a.t); } else { mode = 'heal'; pickHeal(a.t); }
 }
@@ -948,6 +981,7 @@ cv.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id)
 // PC：右クリックと Esc で1段戻る（ヘルプ・音の設定・会話などが開いているときは、それらが先）
 cv.addEventListener('contextmenu', e => { e.preventDefault(); if (mode !== 'busy' && goBack()) audio.sfx('cancel'); });
 document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]')) return;
   if (e.key !== 'Escape' || mode === 'busy' || ['help', 'snd', 'dlg', 'title', 'camp', 'show'].some(id => !$(id).hidden)) return;
   if (mobileMap.close() || goBack()) { e.preventDefault(); audio.sfx('cancel'); }
 }, true);
@@ -956,6 +990,17 @@ cv.addEventListener('click', e => {
   void tapAt(e.clientX, e.clientY);
 });
 
+function previewRoute(e: PointerEvent) {
+  if (mode !== 'move' || !routes || (e.type === 'pointermove' && (e.buttons || e.pointerType === 'touch'))) return;
+  const r = cv.getBoundingClientRect();
+  route = routes.pathTo(Math.floor(((e.clientX - r.left) / r.width * VW + cam.x) / T),
+    Math.floor(((e.clientY - r.top) / r.height * VH + cam.y) / T));
+}
+cv.addEventListener('pointerdown', previewRoute);
+cv.addEventListener('pointermove', previewRoute);
+for (const event of ['pointerleave', 'pointercancel', 'pointerup']) {
+  cv.addEventListener(event, () => { if (mode === 'move') route = null; });
+}
 async function tapAt(clientX: number, clientY: number) {
   if (mode === 'busy' || !S) return;
   const r = cv.getBoundingClientRect();
@@ -981,7 +1026,7 @@ async function tapAt(clientX: number, clientY: number) {
     if (u && u.team === 'blue') { const cs = autoCands(s, u, 'heal'); if (cs.length) return autoStart(u, 'heal', cs); }
     if (u) { idle(); return tapAt(clientX, clientY); } // 届かない敵・ほかの味方：選び直し／範囲を見る
     if (!stops.has(key(tx, ty))) { audio.sfx('cancel'); return idle(); } // 範囲の外の何もないマス：選択解除
-    mode = 'busy'; if (tx !== s.x || ty !== s.y) audio.sfx('move'); s.mv = dist(origin, { x: tx, y: ty }); await tween(s, tx, ty); openMenu();
+    mode = 'busy'; if (tx !== s.x || ty !== s.y) audio.sfx('move'); s.mv = dist(origin, { x: tx, y: ty }); await moveSelected(s, tx, ty); openMenu();
   } else if (mode === 'menu') {
     if (u && u.team === 'red') { const wid = usable(sel!).find(w => inRange(WEAPONS[w], dist(sel!, u))); if (wid) { chooseTarget(wid, alive(S, 'red').filter(t => inRange(WEAPONS[wid], dist(sel!, t)))); pickTarget(u); return; } }
     if (u && u.team === 'blue') { const sid = staves(sel!).find(w => healTargets(S, sel!, w).includes(u)); if (sid) { chooseHeal(sid, healTargets(S, sel!, sid)); pickHeal(u); return; } }
@@ -1053,6 +1098,7 @@ async function defeatFx(u: Unit) {
 }
 async function battle(att: Unit, wid: string, def: Unit) {
   // a member's first fight, then the first clash with a boss (a dedicated version for this member replaces the generic one)
+  route = null;
   const skip: ReturnType<typeof dueTalks> = [];
   const evs = fightTalks(S, att, def, skip);
   for (const e of skip) { S.flags[talkKey(e.scene)] = true; persistFlag(talkKey(e.scene)); }
@@ -1069,6 +1115,10 @@ async function battle(att: Unit, wid: string, def: Unit) {
     if (k.crit && k.hit) await cutin(k.from, k.to, true);
     const dx = Math.sign(k.to.x - k.from.x) * T / 4, dy = Math.sign(k.to.y - k.from.y) * T / 4;
     offs.set(k.from.uid, { dx, dy }); await sleep(110); offs.delete(k.from.uid);
+    if (!reducedMotion.matches && pace() >= 0.4) {
+      impact = { x: (k.to.x + .5) * T, y: (k.to.y + .38) * T, start: performance.now(),
+        duration: (k.crit && k.hit ? 400 : 320) * pace(), kind: !k.hit ? 'miss' : k.crit ? 'crit' : k.dmg ? 'hit' : 'guard' };
+    }
     float(k.to, k.hit ? (k.crit ? `必殺！${k.dmg}` : `${k.dmg}`) : 'ミス', k.hit ? (k.crit ? '#ffe36a' : '#ffffff') : '#a79fb8');
     if (k.skill) skillBand(k.skill === SKILLS.shieldBlock.name ? k.to : k.from, k.skill);
     shownHp.set(k.to.uid, (shownHp.get(k.to.uid) ?? 0) - k.dmg);
@@ -1829,6 +1879,7 @@ function syncGridBtn() {
   g.setAttribute('aria-label', gridOn() ? 'マス目の線を消す' : 'マス目の線を表示する');
 }
 async function start(state: State, intro: boolean) {
+  routes = route = impact = null;
   S = withSchool(state); mode = 'busy'; inspect = sel = picked = null; inBattle = true; engaged.clear();
   $('camp').hidden = true; $('title').hidden = true;
   // The terrain is painted at the canvas's final resolution (RES), so it is as crisp as the figures. That takes
@@ -1880,6 +1931,14 @@ audio.attach();
 mountAudioUi();
 mountHelp();
 const mobileMap = mountMobileMap(fitMapViewport);
+mountMinimap(() => inBattle && S && mode !== 'busy'
+  ? { state: S, terrain, x: cam.x / T, y: cam.y / T, w: VW / T, h: VH / T } : null,
+  (x, y) => {
+    mobileMap.close();
+    cameraPan++;
+    if (mode === 'move') route = null;
+    centerOn(x, y);
+  });
 document.addEventListener('click', e => {
   const b = (e.target as HTMLElement | null)?.closest?.('button');
   if (!b || b.disabled || b.closest('#menu') && mode === 'busy') return;
@@ -1910,12 +1969,30 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('#diffPick button[d
 $('btnDiffBack').onclick = () => showTitle();
 for (const b of document.querySelectorAll<HTMLButtonElement>('#carryPick button')) b.onclick = () => { const cd = loadClear(); if (cd) setCarry(b.dataset.carry === '1', cd); };
 $('btnGallery').onclick = () => showGallery();
-$('btnLoad').onclick = () => {
-  const d = load();
-  if (!d) return;
+function resumeSave(d: SaveData) {
   camp = d.camp; seen = d.seen; inBattle = !!d.battle;
-  if (d.battle) { d.battle.phase = 'blue'; start(d.battle, false); } else if (camp) { $('title').hidden = true; showCamp(); }
-};
+  if (d.battle) { d.battle.phase = 'blue'; void start(d.battle, false); }
+  else if (camp) showCamp();
+}
+$('btnLoad').onclick = () => { const d = load(); if (d) resumeSave(d); };
+mountSaveSlots(load, value => {
+  const raw = value as SaveData | null;
+  if (raw?.v !== 6) return null;
+  const data = normalize(raw);
+  if (!data || (!!raw.battle !== !!data.battle) || (!!raw.camp !== !!data.camp)) return null;
+  if (data.battle) {
+    const b = data.battle, map = chapterDef(b.chapter).map;
+    if (!Number.isInteger(b.turn) || b.turn < 1 || !b.units.length || b.map.length !== map.length ||
+      b.map.some((row, i) => typeof row !== 'string' || row.length !== map[i].length)) return null;
+  }
+  if (data.camp && (!data.camp.roster.length || data.camp.roster.length !== raw.camp?.roster.length ||
+    !Number.isInteger(data.camp.cleared) || data.camp.cleared > CHAPTERS.length)) return null;
+  return data;
+}, data => {
+  // Mirror the restored checkpoint before changing screens. A failed write keeps the current game intact.
+  localStorage.setItem(SAVE, JSON.stringify(data));
+  resumeSave(data);
+});
 $('btnRetryPhase').onclick = () => { const d = load(); if (d?.battle) { camp = d.camp; seen = d.seen; d.battle.phase = 'blue'; start(d.battle, false); } };
 $('btnRetryChapter').onclick = () => start(chapterStart(), false);
 $('btnDefeatTitle').onclick = () => showTitle();
