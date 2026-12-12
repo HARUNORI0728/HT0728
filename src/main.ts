@@ -31,6 +31,7 @@ import { audio } from './audio/engine';
 import { chooseMapTrack, engagedBoss, openingTrack, restoresMapTrack } from './audio/map-track';
 import { mountAudioUi } from './audio/ui';
 import { mountMobileMap, type MapViewport } from './ui/mobile-map';
+import { mountMapGestures } from './ui/map-gestures';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('cv'), ctx = cv.getContext('2d')!;
@@ -103,36 +104,75 @@ const LANDSCAPE_MIN_COLS = 7.5, LANDSCAPE_MIN_ROWS = 5.5;
 const TOP_PAD = Math.round(T * 0.45);
 let VW = DEFAULT_VW, VH = DEFAULT_VH;
 let cameraTopPad = TOP_PAD;
+let mobileViewport: MapViewport | null = null;
+let mapZoom = 1;
+let cameraPan = 0;
 cv.width = VW * RES; cv.height = VH * RES;
 
-function fitMapViewport(viewport: MapViewport | null) {
+function resizeMapViewport() {
+  const viewport = mobileViewport;
   const aspect = viewport ? viewport.width / viewport.height : DEFAULT_VW / DEFAULT_VH;
-  // Portrait phones: fixed tile size from the width (about 54px, at least 7 columns); the height follows the stage,
-  // so opening a bottom sheet only shortens the view instead of rescaling the tiles.
-  const width = !viewport ? DEFAULT_VW : viewport.orientation === 'portrait'
-    ? Math.round(Math.max(7, viewport.width / 54) * T)
-    : Math.round(Math.max(LANDSCAPE_MIN_COLS, LANDSCAPE_MIN_ROWS * aspect) * T);
-  const height = viewport ? Math.round(width / aspect) : DEFAULT_VH;
+  // Only the height of the portrait view follows its bottom sheet. Zoom is relative to each orientation's base size.
+  const columns = !viewport ? DEFAULT_VW / T : viewport.orientation === 'portrait'
+    ? Math.max(7, viewport.width / 54)
+    : Math.max(LANDSCAPE_MIN_COLS, LANDSCAPE_MIN_ROWS * aspect);
+  const width = Math.round(columns * T / mapZoom);
+  const height = Math.round(width / aspect);
   // Keep the top row's tile centers reachable below the corner buttons at the upper pan limit.
   const topPad = viewport ? Math.max(TOP_PAD, Math.ceil(viewport.cornerBottom * height / viewport.height - T / 2)) : TOP_PAD;
-  if (width === VW && height === VH && topPad === cameraTopPad) return;
+  if (width === VW && height === VH && topPad === cameraTopPad) return false;
   cameraTopPad = topPad;
-  cam.x += (VW - width) / 2;
-  cam.y += (VH - height) / 2;
   if (width !== VW || height !== VH) {
-    drag = null;
     VW = width; VH = height;
     cv.width = VW * RES; cv.height = VH * RES;
   }
+  return true;
+}
+
+function syncMapZoomReset() {
+  const button = $('mapZoomReset');
+  if (!button) return;
+  const text = `地図倍率 ${Math.round(mapZoom * 100)}%（等倍に戻す）`;
+  if (button.textContent !== text) button.textContent = text;
+}
+
+function fitMapViewport(viewport: MapViewport | null) {
+  const previous = mobileViewport;
+  mobileViewport = viewport;
+  if (previous?.orientation !== viewport?.orientation) { mapZoom = 1; syncMapZoomReset(); }
+  const previousWidth = VW, previousHeight = VH;
+  cv.style.touchAction = viewport || scrolls() ? 'none' : 'manipulation';
+  if (!resizeMapViewport()) return;
+  // Keep the current map center when orientation or the size of a sheet changes.
+  cam.x += (previousWidth - VW) / 2;
+  cam.y += (previousHeight - VH) / 2;
+  drag = null;
+  mapGestures.reset();
+  cameraPan++;
   if (S) {
     clampCam();
-    // Keep the selected unit (and the forecast target) on screen when a sheet shrinks the view.
     const focus = mode === 'idle' || mode === 'busy' ? [] : [sel, picked].filter((u): u is Unit => !!u);
     if (viewport && focus.length && !focus.every(u => inView(u.x, u.y, 0))) {
       centerOn((Math.min(...focus.map(u => u.x)) + Math.max(...focus.map(u => u.x))) / 2, (Math.min(...focus.map(u => u.y)) + Math.max(...focus.map(u => u.y))) / 2);
     }
-    cv.style.touchAction = scrolls() ? 'none' : 'manipulation';
   }
+}
+
+type ViewPoint = { x: number; y: number };
+function moveMobileMap(from: ViewPoint, to: ViewPoint, zoom: number) {
+  if (!mobileViewport || !S) return;
+  const rect = cv.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  cameraPan++;
+  // Convert the old and new finger centers to map-pixel offsets so the same point stays under them.
+  const x = cam.x + (from.x - rect.left) / rect.width * VW;
+  const y = cam.y + (from.y - rect.top) / rect.height * VH;
+  mapZoom = Math.max(0.65, Math.min(1.65, zoom));
+  resizeMapViewport();
+  cam.x = x - (to.x - rect.left) / rect.width * VW;
+  cam.y = y - (to.y - rect.top) / rect.height * VH;
+  clampCam();
+  syncMapZoomReset();
 }
 const cols = () => S.map[0].length, rows = () => S.map.length;
 /** Camera limits in map pixels (a map smaller than the view is centred). */
@@ -160,7 +200,11 @@ function centerOn(x: number, y: number) { cam.x = x * T + T / 2 - VW / 2; cam.y 
 /** Scrolls smoothly to the given camera position. */
 async function panTo(x: number, y: number) {
   const sx = cam.x, sy = cam.y, steps = fast() ? 1 : 10;
-  for (let i = 1; i <= steps; i++) { cam.x = sx + (x - sx) * i / steps; cam.y = sy + (y - sy) * i / steps; clampCam(); await sleep(16); }
+  const pan = ++cameraPan;
+  for (let i = 1; i <= steps && pan === cameraPan; i++) {
+    cam.x = sx + (x - sx) * i / steps; cam.y = sy + (y - sy) * i / steps;
+    clampCam(); await sleep(16);
+  }
 }
 /** Brings the given tiles into view (centered on their middle) when any of them is off screen. */
 async function follow(pts: { x: number; y: number }[], margin = 1) {
@@ -853,14 +897,33 @@ async function finish(u: Unit) {
   if (alive(S, 'blue').every(b => b.done)) { mode = 'idle'; endTurn(); } else idle();
 }
 
-// Drag to scroll (maps larger than the screen only). A press that moves less than DRAG_PX stays a tap.
+const mapBackdrop = $('mapBackdrop');
+const mapGestures = mountMapGestures([cv, mapBackdrop], {
+  enabled: () => !!mobileViewport && !!S,
+  move: (from, to, scale) => moveMobileMap(from, to, mapZoom * scale),
+  tap: (surface, point) => {
+    if (surface === mapBackdrop) mobileMap.close();
+    else void tapAt(point.x, point.y);
+  },
+});
+
+const mapZoomReset = $('mapZoomReset');
+mapZoomReset?.addEventListener('click', () => {
+  const rect = cv.getBoundingClientRect();
+  const center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  mapGestures.reset();
+  moveMobileMap(center, center, 1);
+});
+syncMapZoomReset();
+
+// Drag to scroll with a mouse, pen, or a touch outside the phone layouts. A press that moves less than DRAG_PX stays a tap.
 // On scrolling maps a tap is taken from pointerup (the browser's own click after it is ignored), because
 // browsers may drop the synthesized click once a touch gesture has scrolled. Maps that fit keep using click.
 const DRAG_PX = 10;
 let drag: { id: number; sx: number; sy: number; cx: number; cy: number; moved: boolean } | null = null;
 let skipClickUntil = 0;
 cv.addEventListener('pointerdown', e => {
-  if (!S || !scrolls() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  if (!S || !scrolls() || mobileViewport && e.pointerType === 'touch' || (e.pointerType === 'mouse' && e.button !== 0)) return;
   drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false };
 });
 cv.addEventListener('pointermove', e => {
@@ -1774,7 +1837,8 @@ async function start(state: State, intro: boolean) {
   info('<p class="hint">地図を描いています……</p>');
   await paintTerrain();
   // Scrolling maps take over touch drags on the canvas; maps that fit keep the page's normal touch behaviour.
-  cv.style.touchAction = scrolls() ? 'none' : 'manipulation';
+  cv.style.touchAction = mobileViewport || scrolls() ? 'none' : 'manipulation';
+  cameraPan++; mapGestures.reset();
   drag = null; cam.x = 0; cam.y = -cameraTopPad;
   const lead = S.units.find(u => u.id === 'rudeus' && u.hp > 0) ?? alive(S, 'blue')[0];
   if (lead) centerOn(lead.x, lead.y); else clampCam();

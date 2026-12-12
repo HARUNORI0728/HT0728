@@ -5,6 +5,7 @@ import { CAST, CHARS, type Line } from '../data';
 import { drawPortrait } from '../render/units';
 import { bgUrl, eventUrl, fallbackGradient, idForName, portraitFailed, portraitUrl, preloadPortrait, preloadWide, type Face } from '../render/art';
 import { audio } from '../audio/engine';
+import { createDialogueLog } from './dialogue-log';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const fast = () => !!(window as any).__fast;
@@ -72,6 +73,7 @@ function setCg(name: string | null) {
 export function play(lines: Line[], opts: PlayOpts = {}): Promise<number> {
   return new Promise(done => {
     const d = $('dlg'), face = $<HTMLCanvasElement>('dlgFace'), box = $('dlgBox'), name = $('dlgName'), text = $('dlgText'), pick = $('dlgChoice');
+    const history = createDialogueLog();
     const slot = (s: Side) => d.querySelector<HTMLElement>(`.dlgSlot.${s}`)!;
     const stands: Record<Side, Stand | null> = { left: null, right: null };
     const mono = !!opts.mono;
@@ -94,6 +96,7 @@ export function play(lines: Line[], opts: PlayOpts = {}): Promise<number> {
       e.classList.remove('empty');
     };
     const end = () => {
+      history.dispose();
       d.hidden = true; d.onclick = null; $('dlgSkip').onclick = null; d.classList.remove('mono');
       setBg(undefined); setCg(null); pick.hidden = true; d.classList.remove('choosing');
       done(chosen);
@@ -112,8 +115,9 @@ export function play(lines: Line[], opts: PlayOpts = {}): Promise<number> {
         const b = document.createElement('button'); b.textContent = label; b.className = k === 0 ? 'primary' : '';
         b.onclick = e => {
           e.stopPropagation();
+          if (history.isOpen()) return;
           chosen = k; pick.hidden = true; d.classList.remove('choosing'); seq = seq.concat(c.branches[k]);
-          d.onclick = () => { audio.sfx('talk'); show(); };
+          d.onclick = advance;
           show();
         };
         pick.appendChild(b);
@@ -153,20 +157,25 @@ export function play(lines: Line[], opts: PlayOpts = {}): Promise<number> {
       face.hidden = !c;
       if (c) drawPortrait(face, { ...c, team: 'blue' });
       text.textContent = l.text;
+      history.record(name.hidden ? '' : l.who, l.text);
       if (mono) { text.classList.remove('fadein'); void text.offsetWidth; text.classList.add('fadein'); }
       if (fast()) show();
+    };
+    const advance = () => {
+      if (history.isOpen()) return;
+      audio.sfx('talk'); show();
     };
     // Skipping still applies the last music cue and background, so the scene ends where it would have ended;
     // a choice is never skipped.
     $('dlgSkip').onclick = e => {
       e.stopPropagation();
-      if (!pick.hidden) return;
+      if (history.isOpen() || !pick.hidden) return;
       const rest = seq.slice(i);
       cueBgm(rest.filter(l => l.bgm).pop()?.bgm);
       const lastBg = rest.filter(l => l.bg !== undefined).pop();
       if (lastBg) { setBg(lastBg.bg); setCg(null); }
       i = seq.length; show();
     };
-    d.hidden = false; d.onclick = () => { audio.sfx('talk'); show(); }; show();
+    d.hidden = false; d.onclick = advance; show();
   });
 }

@@ -29,9 +29,10 @@ const SECTIONS: { id: string; title: string; html: () => string }[] = [
     <li>敵をタップすると、その敵の移動・攻撃範囲が見られる。「<b>危険範囲</b>」で敵全員の届くマスを赤く重ねる。</li>
     <li>何もないマスをタップすると、その地形の効果が出る。大きな地図はドラッグで動かせる。</li>
     <li><b>スマホ</b>：地図が画面いっぱいに出る。左上「<b>情報</b>」で勝敗条件・副目標・ユニットの情報、右上「<b>操作</b>」でターン終了などのボタン。縦向きでは欄が地図の下に出る（ユニットを選ぶ・移動する・攻撃の予測では自動で開く）。</li>
+    <li><b>地図の倍率</b>　スマホでは2本指を広げると拡大、つまむと縮小。「操作」から等倍に戻せる。横向きで欄が開いていても、欄の外をドラッグして地図を動かせる。欄の外をタップすると欄だけが閉じる。</li>
     <li>全員が行動すると自動で敵軍フェイズへ。早めに終えるときは「<b>ターン終了</b>」。</li>
-    <li>上の「<b>▶ ふつう／▶▶ はやい</b>」で演出の速さを切り替え。敵軍フェイズは<b>画面の長押し</b>か「早送り」で一気に進む。</li>
-    <li>会話はタップで次へ、「スキップ」で飛ばせる。中断は自動で保存され、タイトルの「つづきから」で再開できる。</li>
+    <li>「<b>▶ ふつう／▶▶ はやい</b>」で演出の速さを切り替え。敵軍フェイズは<b>画面の長押し</b>か「早送り」で一気に進む。</li>
+    <li>会話はタップで次へ。「履歴」で今の会話を読み返せる。「スキップ」で会話を飛ばせる。中断は自動で保存され、タイトルの「つづきから」で再開できる。</li>
   </ul>` },
   { id: 'tri', title: '武器の相性', html: () => `<ul>
     <li class="tri">${ring('sword')}</li>
@@ -120,7 +121,15 @@ const STEPS: { text: string; low?: boolean }[] = [
   { text: '<b>ターン終了</b>　全員が動くと自動で敵軍フェイズへ。早めに終えるなら「ターン終了」。敵軍フェイズは画面の長押しで早送りできる。', low: true },
   { text: '<b>目標と副目標</b>　勝利条件は画面のいちばん下、その下が副目標（達成で銀がもらえる）。右上の「？」でいつでもあそびかたを見られる。', low: true },
 ];
+const PHONE_STEPS: Record<number, string> = {
+  0: '<b>地図を動かす</b>　1本指でドラッグ。2本指で広げると拡大、つまむと縮小。青い味方をタップすると動けるマスが光る。',
+  1: '<b>移動と解除</b>　光ったマスをタップして移動。「もどる」で取り消せる。横向きでは欄の外をタップすると欄だけ閉じ、ドラッグすると地図が動く。',
+  3: '<b>危険範囲</b>　右上「操作」から「危険範囲を表示」で敵全員の攻撃範囲を確認。敵をタップするとその敵の範囲だけが見える。',
+  4: '<b>ターン終了</b>　全員が動くか、右上「操作」から「ターン終了」を選ぶと敵軍の番。地図の長押しで早送りできる。',
+  5: '<b>目標と副目標</b>　左上「情報」で勝敗条件と副目標を確認。右上「操作」から地図を等倍に戻せる。',
+};
 let step = -1;
+window.addEventListener('resize', () => { if (step >= 0) showStep(); });
 export const tutorialDone = () => { try { return localStorage.getItem(TUT_KEY) === '1'; } catch { return false; } };
 function endTutorial() {
   step = -1; $('tut').hidden = true;
@@ -128,7 +137,8 @@ function endTutorial() {
 }
 function showStep() {
   const s = STEPS[step];
-  $('tutText').innerHTML = s.text;
+  const phone = !$('mapInfoToggle').hidden;
+  $('tutText').innerHTML = phone ? (PHONE_STEPS[step] ?? s.text) : s.text;
   $('tut').classList.toggle('low', !!s.low);
   $('tutNext').textContent = step === STEPS.length - 1 ? 'はじめる' : '次へ';
   let n = $('tut').querySelector('.tutStep');

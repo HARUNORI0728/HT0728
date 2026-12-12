@@ -32,6 +32,8 @@
 | Q-12 | **地図の画風の候補出し（最優先）**。第1章の地図を画風違いで3〜4種類。詳細は BOARD 2026-11-15 15:10 UTC。採否は Claude が決める | `art-samples/q12-ch01-style-*.png` | 格子を重ねて境目が読めること | 完了。**D（写実寄り）を採用**（BOARD 2026-11-15 21:10 UTC） |
 | Q-13 | **ヒロイン6人のデレ顔の立ち絵**（sylphiette / roxy / eris / sara / linia / pursena の `_dere`）。詳細は BOARD 15:10 | `assets/portraits/` | 衣装・画風・寸法を保ち、感情に合う自然なポーズへ変更（ユーザー指示） | 完了（6/6素材納品・寸法透過目視済み。全場面表示と透過縁は残件） |
 | Q-14 | **脇役の立ち絵**（hanna、toto、belt、adventurer、bandit、soldier、surveyor、envoy、beastkid、refugee_m、refugee_f）。詳細は BOARD 15:10 | `assets/portraits/` | 仲間の立ち絵と画風が同じ | 完了（21枚採用・配布済み。難民2枚は使用台詞待ち、4097aff） |
+| Q-15 | スマホの地図操作とチュートリアル | src/main.ts・src/ui/map-gestures.ts・src/ui/help.ts・src/index.html | ピンチ、ドラッグ、誤操作防止 | 実装済み。Chrome模擬入力と自動検証を実施。実機は未確認 |
+| Q-16 | 会話中の履歴 | src/ui/dialogue.ts・src/ui/dialogue-log.ts・src/index.html | 表示済み台詞だけを読み返し、同じ位置に戻る | 実装済み。Chromeで序章、回帰テストで分岐・スキップを確認。全場面未確認 |
 
 ## 決まり（再掲）
 

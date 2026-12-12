@@ -4,7 +4,8 @@ import { createContext, runInContext } from 'node:vm';
 import ts from 'typescript';
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8');
-const dialogue = read('../src/ui/dialogue.ts').replace(/^import .+$/gm, '').replace(/^export /gm, '');
+const dialogue = ['../src/ui/dialogue-log.ts', '../src/ui/dialogue.ts']
+  .map(file => read(file).replace(/^import .+$/gm, '').replace(/^export /gm, '')).join('\n');
 const main = ts.createSourceFile('main.ts', read('../src/main.ts'), ts.ScriptTarget.Latest, true);
 const names = new Set(['btn', 'replay', 'replaying']);
 const gallery = main.statements.filter(statement => names.has(statement.name?.text ?? statement.declarationList?.declarations[0]?.name?.text));
@@ -16,6 +17,9 @@ class Element {
   inert = false;
   onclick = null;
   scrollTop = 0;
+  scrollHeight = 150;
+  nodes = [];
+  open = false;
   dataset = {};
   classList = { toggle() {}, remove() {}, add() {}, contains() { return false; } };
   children = new Map();
@@ -27,6 +31,12 @@ class Element {
 
   contains(element) { return [...this.children.values()].includes(element); }
   removeAttribute() {}
+  append(...nodes) { this.nodes.push(...nodes); }
+  appendChild(node) { this.append(node); }
+  replaceChildren() { this.nodes = []; }
+  set innerHTML(value) { if (value === '') this.replaceChildren(); }
+  showModal() { this.open = true; }
+  close() { this.open = false; }
   focus(options) { document.activeElement = this; this.lastFocusOptions = options; }
 }
 
@@ -40,10 +50,10 @@ const document = {
   createElement: () => new Element(),
 };
 const screen = document.getElementById('camp'), dlg = document.getElementById('dlg');
-const bgm = [];
+const bgm = [], sounds = [];
 const context = createContext({
   document, HTMLElement: Element, galleryMode: true, CHARS: {}, window: {},
-  audio: { sfx() {}, bgm(track) { bgm.push(track); } },
+  audio: { sfx(sound) { sounds.push(sound); }, bgm(track) { bgm.push(track); } },
   idForName: () => null, preloadPortrait() {}, portraitUrl: () => null, eventUrl: () => null,
 });
 runInContext(script, context);
@@ -106,3 +116,53 @@ screen.inert = true;
 await context.replay(async () => {});
 assert.equal(screen.inert, true);
 console.log('Gallery replay re-entry and cleanup checks passed.');
+
+const historyButton = document.getElementById('dlgHistory');
+const historyDialog = document.getElementById('dialogueLog');
+const historyLines = document.getElementById('logLines');
+const closeHistory = document.getElementById('closeDialogueLog');
+const skip = document.getElementById('dlgSkip');
+const choice = document.getElementById('dlgChoice');
+const event = { stopPropagation() {} };
+const historyText = () => historyLines.nodes.map(line => line.nodes.at(-1));
+const beforeHistoryBgm = bgm.length;
+const beforeHistorySounds = sounds.length;
+const conversation = context.play([
+  { who: 'Speaker', text: '<first>' },
+  { who: '', text: '', bgm: 'next' },
+  { who: '', text: 'skipped' },
+], { choice: {
+  options: ['left', 'right'],
+  branches: [[{ who: '', text: 'left line' }], [{ who: '', text: 'right line' }]],
+} });
+historyButton.onclick(event);
+assert.equal(historyDialog.open, true);
+assert.equal(historyLines.scrollTop, 150);
+assert.deepEqual(historyText(), ['<first>']);
+assert.equal(historyLines.nodes[0].nodes[0].textContent, 'Speaker');
+dlg.onclick();
+skip.onclick(event);
+assert.equal(bgm.length, beforeHistoryBgm);
+assert.equal(sounds.length, beforeHistorySounds);
+closeHistory.onclick();
+assert.equal(historyDialog.open, false);
+skip.onclick(event);
+assert.deepEqual(bgm.slice(beforeHistoryBgm), ['next']);
+assert.equal(choice.hidden, false);
+historyButton.onclick(event);
+choice.nodes[0].onclick(event);
+assert.equal(choice.hidden, false);
+assert.deepEqual(historyText(), ['<first>']);
+closeHistory.onclick();
+choice.nodes[1].onclick(event);
+historyButton.onclick(event);
+assert.deepEqual(historyText(), ['<first>', 'right line']);
+closeHistory.onclick();
+dlg.onclick();
+assert.equal(await conversation, 1);
+assert.deepEqual(historyText(), []);
+const nextScene = context.play([{ who: '', text: 'next scene' }]);
+assert.deepEqual(historyText(), ['next scene']);
+dlg.onclick();
+assert.equal(await nextScene, -1);
+console.log('Dialogue history, skip, and choice checks passed.');
