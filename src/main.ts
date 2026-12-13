@@ -38,6 +38,7 @@ import { mountMinimap } from './ui/minimap';
 import { mountSaveSlots } from './ui/save-slots';
 import { moveRoutes } from './logic';
 import { drawRoute } from './render/route';
+import { bondMarks, drawBondBadges, drawBondLines } from './render/bonds';
 import { drawImpact, type Impact } from './render/impact';
 import type { Tile } from './data';
 import { mountMapGestures } from './ui/map-gestures';
@@ -449,6 +450,9 @@ function render(now = performance.now()) {
     if (mode === 'target') for (const t of targets) tile(key(t.x, t.y), 'target', t === picked ? 1 : pulse);
     if (mode === 'heal') for (const t of targets) tile(key(t.x, t.y), 'heal', t === picked ? 1 : pulse);
     if (route && sel && (mode !== 'busy' || offs.has(sel.uid))) drawRoute(ctx, route);
+    // 支援表示：自軍を選んで移動先を選ぶ間と、移動後の行動メニュー中だけ（render/bonds.ts）
+    const bonds = inBattle && sel && sel.team === 'blue' && (mode === 'move' || mode === 'menu') ? bondMarks(S, sel) : null;
+    if (bonds && sel) drawBondLines(ctx, sel, bonds, sec);
     // units, back to front
     const shown = S.units.filter(u => (shownHp.get(u.uid) ?? u.hp) > 0 && (!u.left || leaving.has(u.uid)))
       .map(u => { const o = offs.get(u.uid); return { u, px: u.x * T + (o?.dx ?? 0), py: u.y * T + (o?.dy ?? 0) }; })
@@ -459,6 +463,7 @@ function render(now = performance.now()) {
       if (!u || p >= 1) { dying.delete(uid); continue; }
       if (p >= 0) drawDying(ctx, d, u.x * T, u.y * T, p);
     }
+    if (bonds) drawBondBadges(ctx, bonds, sec);
     // 未開封の宝箱・檻にユニットが立っていると絵が隠れるので、足もとに小さな印を重ねる
     for (const { v, open } of shownVisits(S)) if (!open && unitAt(S, v.x, v.y)) drawVisitBadge(ctx, v.kind, v.x, v.y, sec);
     if (impact && !drawImpact(ctx, impact, now)) impact = null;

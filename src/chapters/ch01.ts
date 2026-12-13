@@ -60,9 +60,10 @@ export const ch01: Chapter = {
       { cls: 'archer', lv: 1, x: 14, y: 4, wps: ['ironBow'], ai: 'charge' },
     ] },
     { turn: 5, units: [
-      { cls: 'soldier', lv: 3, x: 6, y: 0, wps: ['ironLance'], ai: 'charge' },
+      // 槍兵と弓兵は森の端で1ターン様子を見てから（7ターン目から）動き出す。北の森へ出たルーデウスが着いた直後に挟まれないように。
+      { cls: 'soldier', lv: 3, x: 6, y: 0, wps: ['ironLance'], ai: 'guard', aiFrom: { turn: 7, ai: 'charge' } },
       { cls: 'fighter', lv: 2, x: 4, y: 0, wps: ['ironAxe'], ai: 'target', goal: [2, 7], aiFrom: { turn: 8, ai: 'charge' } },
-      { cls: 'archer', lv: 1, x: 8, y: 0, wps: ['ironBow'], ai: 'charge' },
+      { cls: 'archer', lv: 1, x: 8, y: 0, wps: ['ironBow'], ai: 'guard', aiFrom: { turn: 7, ai: 'charge' } },
     ] },
   ],
   stages: [{

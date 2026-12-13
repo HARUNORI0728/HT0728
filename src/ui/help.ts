@@ -58,6 +58,7 @@ const SECTIONS: { id: string; title: string; html: () => string }[] = [
     <li>支援相手が<b>隣にいる状態で戦う</b>と、2人の絆が${SUPPORT_GAIN}たまる。たまると章のあとに支援会話が起き、ランクが上がる（C ${RANK_PTS.C}・B ${RANK_PTS.B}・A ${RANK_PTS.A}・S ${RANK_PTS.S}）。</li>
     <li>${SUPPORT_RANGE}マス以内の支援相手から戦闘の補正：${(['C', 'B', 'A', 'S'] as const).map(sb).join('／')}。合計の上限は命中+${SUPPORT_CAP.hit}・回避+${SUPPORT_CAP.avo}・必殺+${SUPPORT_CAP.crit}・威力+${SUPPORT_CAP.dmg}。</li>
     <li><b>連携攻撃</b>：こちらから仕掛けたとき、隣に支援${['C', 'B', 'A', 'S'][LINK_RANK - 1]}以上の相手がいて武器が届くと、確率（5＋その相手の技、最大${LINK_MAX}%）で1回追撃する。予測に「連携」と出る。</li>
+    <li>戦闘中に自軍を選ぶと、支援相手の足もとにランクの印（C/B/A/S、結婚はハート）が出る。今の位置（移動後は移動先）で補正が効く相手は印が明るくなり、緑の点線で結ばれる。桃色の太い線は隣にいて連携攻撃が起こりうる相手。</li>
     <li>Sは結婚。ルーデウスのほかは1人だけ。進み具合はユニットの情報欄やキャンプの「支援」タブで見られる。</li>
   </ul>` },
   { id: 'skill', title: 'スキル', html: () => `<ul>
