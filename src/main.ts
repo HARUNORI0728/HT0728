@@ -1,3 +1,6 @@
+import { renderRecords } from './ui/records';
+import { renderCompanions } from './ui/companions';
+import { nextReady } from './ui/next-ready';
 // Screen, input and turn flow. Rules live in logic.ts.
 import { CAST, CHAPTERS, CHARS, CLASSES, RANKS, RANK_PTS, STAT_KEYS, STAT_NAMES, SCHOOLS, SKILLS, SUPPORTS, SUPPORT_BONUS, WEAPONS, WTYPE_NAMES, chapterDef, hasChapter, type EnemyDef, type Line, type Stats, type SupportPair } from './data';
 import {
@@ -629,6 +632,13 @@ function bondLine(u: Unit) {
 function info(html: string) { $('info').innerHTML = html; }
 function menu(items: [string, () => void, string?][]) {
   const m = $('menu'); m.innerHTML = '';
+  const quick = $('mapNext') as HTMLButtonElement;
+  quick.hidden = !items.some(([, fn]) => fn === nextUnit);
+  if (!quick.hidden) {
+    const n = alive(S, 'blue').filter(u => !u.done).length;
+    quick.textContent = '次へ ' + n;
+    quick.setAttribute('aria-label', '次の未行動の仲間へ、残り' + n + '人');
+  }
   for (const [label, fn, cls] of items) {
     const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls;
     b.onclick = () => {
@@ -708,17 +718,24 @@ function idle() {
   if (!inspect) { stops = new Set(); threat = new Set(); }
   hud();
   info(inspect ? unitHtml(inspect) : `<p class="hint">青いユニットをタップして移動先を選ぼう（もう一度タップで解除）。届く敵をタップすると、自動で近づいて攻撃の予測が出る。敵だけをタップすると移動・攻撃範囲が見られる。「危険範囲」で敵全員の届くマスを赤く重ねられる。${scrolls() ? '地図はドラッグで動かせる。' : ''}</p>`);
-  const left = alive(S, 'blue').filter(u => !u.done);
-  menu([[dangerOn ? '危険範囲：表示中' : '危険範囲を表示', toggleDanger, dangerOn ? 'toggle on' : 'toggle'], ...(left.length ? [[`次のユニット（残り${left.length}）`, nextUnit] as [string, () => void]] : []), ['ターン終了', askEndTurn], ...(retreatCamp() ? [['撤退する', askRetreat, 'retreat'] as [string, () => void, string]] : [])]);
+  menu([[dangerOn ? '危険範囲：表示中' : '危険範囲を表示', toggleDanger, dangerOn ? 'toggle on' : 'toggle'], ...nextCommands(), ['ターン終了', askEndTurn], ...(retreatCamp() ? [['撤退する', askRetreat, 'retreat'] as [string, () => void, string]] : [])]);
 }
-/** 未行動の自軍ユニットを順に選ぶ（地図もそこへ動く）。 */
-let nextIdx = -1;
+let lastSelected: Unit | null = null;
+function nextCommands(): [string, () => void][] {
+  const count = alive(S, 'blue').filter(u => !u.done).length;
+  return count > (sel ? 1 : 0) ? [[`次の仲間（未行動${count}人）`, nextUnit]] : [];
+}
 function nextUnit() {
-  const left = alive(S, 'blue').filter(u => !u.done);
-  if (!left.length) return;
-  nextIdx = (nextIdx + 1) % left.length;
-  selectUnit(left[nextIdx]);
+  if (!inBattle || !S || $('mapNext').hidden || (mode !== 'idle' && mode !== 'move')) return;
+  const unit = nextReady(S, lastSelected);
+  if (!unit) return;
+  mobileMap.close();
+  selectUnit(unit);
+  // Recenter even when the unit is already visible near an edge.
+  cameraPan++;
+  centerOn(unit.x, unit.y);
 }
+$('mapNext').onclick = nextUnit;
 /** 確認の問い（ターン終了・撤退）：説明を操作欄の先頭にも出し、横向きスマホでも操作欄を開いたままにする。 */
 function confirmNote(text: string) {
   const p = document.createElement('p'); p.className = 'menu-note'; p.textContent = text;
@@ -756,13 +773,15 @@ function retreat() {
   showCamp('撤退した。態勢を整えて、もう一度挑もう。');
 }
 function selectUnit(u: Unit) {
+  lastSelected = u;
   audio.sfx('select');
   sel = u; inspect = picked = null; origin = { x: u.x, y: u.y };
+  cameraPan++;
   void follow([u], 0);
   routes = moveRoutes(S, u); route = null;
   stops = routes.stops; threat = threatTiles(S, u, stops); mode = 'move'; auto = null;
   info(`<p class="hint selHint">光ったマスで移動。赤い範囲の敵をタップすると自動で近づいて攻撃の予測。同じユニットか範囲の外をタップで解除。</p>${unitHtml(u)}`);
-  menu([['選択解除', idle, 'back'], ['その場で行動', () => { u.mv = 0; openMenu(); }]]);
+  menu([['選択解除', idle, 'back'], ['その場で行動', () => { u.mv = 0; openMenu(); }], ...nextCommands()]);
 }
 /**
  * 1段戻る（「もどる／選択解除」ボタン、地図の別の場所のタップ、Esc、右クリック）。
@@ -982,7 +1001,12 @@ cv.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id)
 cv.addEventListener('contextmenu', e => { e.preventDefault(); if (mode !== 'busy' && goBack()) audio.sfx('cancel'); });
 document.addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;
-  if (e.key !== 'Escape' || mode === 'busy' || ['help', 'snd', 'dlg', 'title', 'camp', 'show'].some(id => !$(id).hidden)) return;
+  if (mode === 'busy' || ['help', 'snd', 'dlg', 'title', 'camp', 'show'].some(id => !$(id).hidden)) return;
+  if (e.key.toLowerCase() === 'n' && !e.repeat && !e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey &&
+      !e.shiftKey && !$('mapNext').hidden && $('tut').hidden && !e.defaultPrevented) {
+    e.preventDefault(); nextUnit(); return;
+  }
+  if (e.key !== 'Escape') return;
   if (mobileMap.close() || goBack()) { e.preventDefault(); audio.sfx('cancel'); }
 }, true);
 cv.addEventListener('click', e => {
@@ -1290,6 +1314,7 @@ async function endTurn() {
     await sleep(140);
   }
   stopRush();
+  lastSelected = null;
   S.phase = 'blue'; S.turn++;
   clearSlow(S); // 泥沼は敵軍フェイズのあいだだけ
   for (const u of S.units) u.done = false;
@@ -1494,6 +1519,11 @@ function unitCard(u: Unit) {
 }
 function renderUnits() {
   const body = $('campBody');
+  const guide = btn('仲間図鑑 ・ 支援関係', () => {
+    if (camp) openJournal('仲間図鑑', root => renderCompanions(root, camp!.roster, camp!.bonds));
+  });
+  guide.setAttribute('aria-haspopup', 'dialog');
+  body.append(guide);
   for (const u of camp!.roster) {
     const card = unitCard(u), opts = promoOptions(u);
     card.appendChild(invBlock(u, () => { save(); renderCamp(); }));
@@ -1880,6 +1910,7 @@ function syncGridBtn() {
 }
 async function start(state: State, intro: boolean) {
   routes = route = impact = null;
+  lastSelected = null;
   S = withSchool(state); mode = 'busy'; inspect = sel = picked = null; inBattle = true; engaged.clear();
   $('camp').hidden = true; $('title').hidden = true;
   // The terrain is painted at the canvas's final resolution (RES), so it is as crisp as the figures. That takes
@@ -1969,6 +2000,18 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('#diffPick button[d
 $('btnDiffBack').onclick = () => showTitle();
 for (const b of document.querySelectorAll<HTMLButtonElement>('#carryPick button')) b.onclick = () => { const cd = loadClear(); if (cd) setCarry(b.dataset.carry === '1', cd); };
 $('btnGallery').onclick = () => showGallery();
+function openJournal(title: string, render: (root: HTMLElement) => void) {
+  const dialog = $('journalDialog') as HTMLDialogElement;
+  const root = $('journalBody');
+  $('journalHeading').textContent = title;
+  root.replaceChildren();
+  render(root);
+  dialog.showModal();
+  root.scrollTop = 0;
+}
+$('journalClose').onclick = () => ($('journalDialog') as HTMLDialogElement).close();
+$('titleRecords').onclick = () => openJournal('戦績と実績', root => renderRecords(root, loadClear()?.runs ?? []));
+
 function resumeSave(d: SaveData) {
   camp = d.camp; seen = d.seen; inBattle = !!d.battle;
   if (d.battle) { d.battle.phase = 'blue'; void start(d.battle, false); }
