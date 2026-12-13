@@ -761,7 +761,7 @@ function askEndTurn() {
  */
 const retreatCamp = () => (camp && S && camp.next === S.chapter ? camp : null);
 function askRetreat() {
-  info('<p>この章の戦闘を中断して、キャンプに戻ります。戦闘の内容は取り消されます。よろしいですか？</p>');
+  info('<p>この章の戦闘を中断して、キャンプに戻る。戦闘の内容は取り消される。よいか？</p>');
   menu([['撤退する', retreat, 'primary'], ['もどる', idle, 'back']]);
   confirmNote('戦闘を中断してキャンプに戻る。戦闘の内容は取り消される。');
 }
@@ -1373,7 +1373,7 @@ async function confession(c: Camp, p: SupportPair) {
   await banner(`告白　${castName(id)}`, 1100);
   playedLog.push(`confess.${id}`); markSeen(`confess.${id}`);
   sceneMusic(sc?.bgm, 'romance');
-  const k = await play(sc?.lines ?? [{ who: '', text: `${castName(id)}から、想いを告げられた。（この告白の場面は制作中です）` }],
+  const k = await play(sc?.lines ?? [{ who: '', text: `${castName(id)}から、想いを告げられた。（この告白の場面は制作中）` }],
     { bg: sc?.bg, choice: sc?.choice ?? { options: ['応える', '応えられない'], branches: [[], []] } });
   const accept = k === 0;
   answerConfession(c.bonds, p, accept, c.cleared);
@@ -1411,12 +1411,12 @@ async function playEnding(first: boolean, replayContext?: EndingCtx) {
   if (completedCamp && endingId) {
     // Save the linking ID and viewed scenes before the clear record, then mark the camp finished.
     if (!save() || !recordClear(completedCamp, endingId, ctx)) {
-      showTitle('クリア記録を保存できませんでした。');
+      showTitle('クリア記録を保存できなかった。');
       return;
     }
     completedCamp.ended = true;
     save();
-    showTitle('クリアおめでとう！　「つづきから」で章間に戻り、記録から結末を見返せる。「はじめから」で引き継いで始められる。');
+    showTitle('クリアおめでとう！　「つづきから」でキャンプに戻り、記録から結末を見返せる。「はじめから」で引き継いで始められる。');
   }
 }
 /** Re-create the last clear's ending in the gallery; a completed camp retains its full state. */
@@ -1541,7 +1541,7 @@ function renderUnits() {
 }
 function renderPromo(u: Unit) {
   const body = $('campBody'); body.innerHTML = '';
-  body.appendChild(el('p', 'hint', `${esc(u.name)}（${CLASSES[u.cls].name} Lv ${u.lv}）の上級職を選んでください。クラスチェンジするとLvは1に戻り、能力が上がります。`));
+  body.appendChild(el('p', 'hint', `${esc(u.name)}（${CLASSES[u.cls].name} Lv ${u.lv}）の上級職を選ぼう。クラスチェンジするとLvは1に戻り、能力が上がる。`));
   for (const o of promoOptions(u)) {
     const c = CLASSES[o.to];
     const newTypes = c.wtypes.filter(t => !CLASSES[u.cls].wtypes.includes(t));
@@ -1554,7 +1554,7 @@ function renderPromo(u: Unit) {
 }
 function confirmPromo(u: Unit, to: string) {
   const body = $('campBody'); body.innerHTML = '';
-  body.appendChild(el('div', 'card', `<p>${esc(u.name)}を<b class="gold">${CLASSES[to].name}</b>にクラスチェンジします。Lvは1に戻ります。よろしいですか？</p>`));
+  body.appendChild(el('div', 'card', `<p>${esc(u.name)}を<b class="gold">${CLASSES[to].name}</b>にクラスチェンジする。Lvは1に戻る。よいか？</p>`));
   const row = el('div', 'row');
   row.appendChild(btn('はい', async () => {
     const r = promote(u, to);
@@ -1570,7 +1570,7 @@ function confirmPromo(u: Unit, to: string) {
 function renderBonds() {
   const body = $('campBody'), c = camp!, ids = new Set(c.roster.map(u => u.id));
   const b = SUPPORT_BONUS;
-  body.appendChild(el('p', 'hint', `隣で一緒に戦うと絆が深まる。支援相手が2マス以内にいると、ランクに応じて命中・回避・必殺が上がる（C 命中/回避+${b.C.hit}　B +${b.B.hit}　A +${b.A.hit}　S +${b.S.hit}・ダメージ+${b.S.dmg}）。`));
+  body.appendChild(el('p', 'hint', `隣で一緒に戦うと絆が深まる。支援相手が2マス以内にいると、ランクに応じて命中・回避・必殺が上がる（C 命中/回避+${b.C.hit}　B +${b.B.hit}　A +${b.A.hit}　S +${b.S.hit}・威力+${b.S.dmg}）。`));
   const wed = marriedTo(c.bonds);
   body.appendChild(el('p', 'hint', `ルーデウスの結婚：${wed.length} / ${sLimit('rudeus')}人${wed.length ? `（${wed.map(castName).join('、')}）` : ''}　支援がSに届くと章クリア後に告白が起きる。ほかの仲間の恋愛（S）は1人まで。`));
   const pairs = SUPPORTS.filter(p => ids.has(p.a) && ids.has(p.b));
@@ -1831,7 +1831,7 @@ function renderPrep() {
     b.innerHTML = `<span class="pname">${faceHtml(u, 'pick' + (u.out ? ' out' : ''))}<b>${esc(u.name)}</b><span>${CLASSES[u.cls].name}　Lv ${u.lv}</span></span><small>${u.out ? '戦線離脱（療養中）' : shortStats(u)}</small><em>${u.out ? '出撃不可' : on ? '出撃' : '待機'}</em>`;
     b.onclick = () => {
       if (on) p.picks = p.picks.filter(id => id !== u.id);
-      else if (p.picks.length >= plan.free) { campMsg('出撃枠がいっぱいです。先にだれかを待機にしてください。'); return; }
+      else if (p.picks.length >= plan.free) { campMsg('出撃枠がいっぱい。先にだれかを待機にしよう。'); return; }
       else p.picks = [...p.picks, u.id];
       campMsg('');
       renderPrep();
@@ -1842,7 +1842,7 @@ function renderPrep() {
   void su; // 三流派の心得は選択式をやめた（三つとも控えめに効く）
   const row = el('div', 'row prepBtns');
   row.appendChild(btn(`この${n}人で出撃する`, () => { const picks = p.picks; prep = null; start(newChapter(p.index, c.roster, c.bonds, c.difficulty, picks, !!c.hard), true); }, 'primary', !p.picks.length && plan.free > 0));
-  row.appendChild(btn('章間にもどる', () => showCamp()));
+  row.appendChild(btn('キャンプにもどる', () => showCamp()));
   body.appendChild(row);
 }
 
@@ -1979,9 +1979,9 @@ document.addEventListener('click', e => {
   const b = (e.target as HTMLElement | null)?.closest?.('button');
   if (!b || b.disabled || b.closest('#menu') && mode === 'busy') return;
   const t = b.textContent ?? '';
-  audio.sfx(/もどる|キャンセル|選択解除|いいえ|閉じる|タイトルへ|章間にもどる/.test(t) ? 'cancel' : b.classList.contains('primary') || b.classList.contains('diff') ? 'decide' : 'button');
+  audio.sfx(/もどる|キャンセル|選択解除|いいえ|閉じる|タイトルへ|キャンプにもどる/.test(t) ? 'cancel' : b.classList.contains('primary') || b.classList.contains('diff') ? 'decide' : 'button');
 }, true);
-$('btnNew').onclick = () => { setLevel(false); showTitle('難易度を選んでください。', 'diff'); };
+$('btnNew').onclick = () => { setLevel(false); showTitle('難易度を選ぼう。', 'diff'); };
 /** 新規ゲームの敵の強さ（ふつう／むずかしい）。倒れた仲間の扱い（カジュアル／クラシック）のボタンで始まる。 */
 let pickHard = false;
 function setLevel(hard: boolean) {

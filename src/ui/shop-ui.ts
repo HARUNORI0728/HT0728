@@ -85,7 +85,7 @@ function renderBuy(c: ShopCtx, it: ShopItem) {
 function renderReplace(c: ShopCtx, it: ShopItem, u: Unit) {
   const body = c.body;
   body.innerHTML = '';
-  body.appendChild(el('p', 'hint', `${esc(u.name)}の武器枠がいっぱい。${esc(shopName(it.id))}と入れ替える品を選んでください。外した品は倉庫に入る。`));
+  body.appendChild(el('p', 'hint', `${esc(u.name)}の武器枠がいっぱい。${esc(shopName(it.id))}と入れ替える品を選ぼう。外した品は倉庫に入る。`));
   u.wps.forEach((w, i) => {
     const b = el('button', 'pick', `<span class="pname"><b>${esc(WEAPONS[w].name)}</b><span>${WTYPE_NAMES[WEAPONS[w].type]}</span></span><small>${weaponStats(w)}</small><em>手放す</em>`) as HTMLButtonElement;
     b.onclick = () => done(c, it, u, i);

@@ -1,6 +1,6 @@
 // 「あそびかた」（キャンプと戦闘画面の「？」から）と、第1章の最初だけ出る操作の説明（チュートリアル）。
 // 数値は data.ts / logic.ts の規則から取る（書き写しの食い違いを防ぐ）。
-import { RANK_PTS, SUPPORT_BONUS, SUPPORT_CAP, SUPPORT_GAIN, SUPPORT_RANGE, TERRAIN, TRIANGLE, WTYPE_NAMES, ZOC_COST, type WType } from '../data';
+import { RANK_PTS, S_LIMIT, S_LIMIT_DEFAULT, SUPPORT_BONUS, SUPPORT_CAP, SUPPORT_GAIN, SUPPORT_RANGE, TERRAIN, TRIANGLE, WTYPE_NAMES, ZOC_COST, type WType } from '../data';
 import { ITEM_SLOTS, LINK_MAX, LINK_RANK, POTION_HEAL, WEAPON_SLOTS } from '../logic';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -35,7 +35,8 @@ const SECTIONS: { id: string; title: string; html: () => string }[] = [
     <li>全員が行動すると自動で敵軍フェイズへ。早めに終えるときは「<b>ターン終了</b>」。</li>
     <li>「<b>▶ ふつう／▶▶ はやい</b>」で演出の速さを切り替え。敵軍フェイズは<b>画面の長押し</b>か「早送り」で一気に進む。</li>
     <li>会話はタップで次へ。「履歴」で今の会話を読み返せる。「スキップ」で会話を飛ばせる。中断は自動で保存され、タイトルの「つづきから」で再開できる。</li>
-    <li>キャンプの「部隊」から仲間図鑑を開くと支援関係を確認できる。タイトルの「戦績と実績」にはクリア記録が反映される。</li>
+    <li>キャンプの「部隊」の「仲間図鑑・支援関係」で、仲間のスキルと支援の進み具合を確認できる。タイトルの「戦績と実績」にはクリア記録が反映される。</li>
+    <li>キャンプの「天幕」では、章間に食卓・贈り物・稽古で絆や経験値を伸ばせる。「記録」では見た会話を読み返せる。</li>
     <li>タイトルとキャンプの「セーブ管理」で、自動セーブの控えを3つまで残せる。控えを読み込むと自動セーブが切り替わる。</li>
   </ul>` },
   { id: 'tri', title: '武器の相性', html: () => `<ul>
@@ -44,7 +45,7 @@ const SECTIONS: { id: string; title: string; html: () => string }[] = [
     <li>矢印の先に<b>有利</b>：威力+1・命中+15。逆向きは威力-1・命中-15（相手が反撃に使う武器との相性）。弓・牙爪・杖は相性なし。</li>
     <li><b>特効</b>（武器の威力が2倍）：弓は飛行に、光の魔術は魔物に。ほかに特効を持つ武器もある。</li>
     <li>剣・槍・斧・弓は「力 − 守備」、魔術は「魔力 − 魔防」でダメージが決まる。</li>
-    <li>速さが相手より<b>4以上</b>高いと2回攻撃（予測の「×2」）。</li>
+    <li>速さが相手より<b>4以上</b>高いと2回攻撃（予測の「×2」。「連撃の本能」を持つ者は3以上）。</li>
     <li>予測は左が味方、右が敵。反撃できない相手は「反撃不可」と出る。</li>
   </ul>` },
   { id: 'terrain', title: '地形', html: () => `<ul>
@@ -59,7 +60,7 @@ const SECTIONS: { id: string; title: string; html: () => string }[] = [
     <li>${SUPPORT_RANGE}マス以内の支援相手から戦闘の補正：${(['C', 'B', 'A', 'S'] as const).map(sb).join('／')}。合計の上限は命中+${SUPPORT_CAP.hit}・回避+${SUPPORT_CAP.avo}・必殺+${SUPPORT_CAP.crit}・威力+${SUPPORT_CAP.dmg}。</li>
     <li><b>連携攻撃</b>：こちらから仕掛けたとき、隣に支援${['C', 'B', 'A', 'S'][LINK_RANK - 1]}以上の相手がいて武器が届くと、確率（5＋その相手の技、最大${LINK_MAX}%）で1回追撃する。予測に「連携」と出る。</li>
     <li>戦闘中に自軍を選ぶと、支援相手の足もとにランクの印（C/B/A/S、結婚はハート）が出る。今の位置（移動後は移動先）で補正が効く相手は印が明るくなり、緑の点線で結ばれる。桃色の太い線は隣にいて連携攻撃が起こりうる相手。</li>
-    <li>Sは結婚。ルーデウスのほかは1人だけ。進み具合はユニットの情報欄やキャンプの「支援」タブで見られる。</li>
+    <li>Sは結婚（恋愛）。ルーデウスは${S_LIMIT.rudeus}人まで、ほかの仲間は${S_LIMIT_DEFAULT}人まで。進み具合はユニットの情報欄やキャンプの「支援」タブで見られる。</li>
   </ul>` },
   { id: 'skill', title: 'スキル', html: () => `<ul>
     <li>ユニットごとに戦闘中に効くスキルを最大3つ持つ。ユニットをタップすると名前と説明が出る。</li>
@@ -74,7 +75,7 @@ const SECTIONS: { id: string; title: string; html: () => string }[] = [
   { id: 'chest', title: '宝箱と商人', html: () => `<ul>
     <li>宝箱・檻・村などのマスに立つと、行動に「<b>開ける</b>」「<b>訪問</b>」が出る（足もとに金色の印）。</li>
     <li>中身は開けた本人に、持てなければ持てる仲間に渡す。誰も持てない品は<b>倉庫</b>へ送られる。銀は章クリア時に所持金へ。</li>
-    <li>キャンプの「商人」で買う・<b>売る</b>（店の値段の半額）・倉庫に<b>預ける／引き出す</b>ができる。</li>
+    <li>キャンプの「商人」で、「買う」、「売る・預ける」（売値は店の値段の半額）、「倉庫」からの<b>引き出し</b>ができる。</li>
     <li>持てるのは武器枠${WEAPON_SLOTS}（武器・魔術・杖）・道具枠${ITEM_SLOTS}。傷薬はHP+${POTION_HEAL}、出撃のたびに3個配られる。</li>
   </ul>` },
   { id: 'mode', title: '難易度とモード', html: () => `<ul>

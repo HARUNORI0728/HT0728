@@ -28,7 +28,7 @@ export function mountSaveSlots<T extends Snapshot>(
   const list = document.getElementById('slotList')!;
   const note = document.createElement('p');
   note.className = 'slotNote';
-  note.textContent = '自動セーブの控えを3つまで保存できます。控えを読み込むと、その時点から再開します。';
+  note.textContent = '自動セーブの控えを3つまで保存できる。控えを読み込むと、その時点から再開する。';
   const status = document.createElement('p');
   status.className = 'slotStatus';
   status.setAttribute('role', 'status');
@@ -106,8 +106,8 @@ export function mountSaveSlots<T extends Snapshot>(
       meta.className = 'slotMeta';
       switch (slot.state) {
         case 'empty': meta.textContent = '空き'; break;
-        case 'invalid': meta.textContent = 'データが壊れています'; break;
-        case 'unavailable': meta.textContent = '保存領域にアクセスできません'; break;
+        case 'invalid': meta.textContent = 'データが壊れている'; break;
+        case 'unavailable': meta.textContent = '保存領域にアクセスできない'; break;
         case 'ready':
           meta.textContent = `${progress(slot.data)}｜${savedTime.format(slot.savedAt)}`;
           break;
@@ -123,26 +123,26 @@ export function mountSaveSlots<T extends Snapshot>(
       save.onclick = () => {
         if (!dialog.open || loading || cancelConfirmation) return;
         const data = current();
-        if (!data) { status.textContent = '保存できる自動セーブがありません。'; return; }
+        if (!data) { status.textContent = '保存できる自動セーブがない。'; return; }
         const latest = readSlot(key);
-        if (latest.state === 'unavailable') { status.textContent = '保存領域にアクセスできません。'; return; }
+        if (latest.state === 'unavailable') { status.textContent = '保存領域にアクセスできない。'; return; }
         const write = () => {
           const target = readSlot(key);
           if (target.state === 'unavailable' || target.raw !== latest.raw) {
-            render('控えが変更されたか、保存領域にアクセスできません。', index);
+            render('控えが変更されたか、保存領域にアクセスできない。', index);
             return;
           }
           try {
             localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), data }));
           } catch {
-            render('保存できませんでした。', index);
+            render('保存できなかった。', index);
             return;
           }
-          render(`${label}に保存しました。`, index);
+          render(`${label}に保存した。`, index);
         };
         if (latest.state === 'empty') { write(); return; }
         const target = latest.state === 'ready' ? `${label}（${progress(latest.data)}）` : label;
-        confirmAction(`${target}を自動セーブ（${progress(data)}）で上書きします。`, index, 'save', write);
+        confirmAction(`${target}を自動セーブ（${progress(data)}）で上書きする。`, index, 'save', write);
       };
 
       const load = document.createElement('button');
@@ -154,24 +154,24 @@ export function mountSaveSlots<T extends Snapshot>(
         if (!dialog.open || loading || cancelConfirmation) return;
         const latest = readSlot(key);
         if (latest.state !== 'ready') {
-          render('控えを読み込めませんでした。', index, 'load');
+          render('控えを読み込めなかった。', index, 'load');
           return;
         }
-        confirmAction(`${label}（${progress(latest.data)}）を読み込みます。自動セーブをこの控えに置き換えて再開します。`, index, 'load', async () => {
+        confirmAction(`${label}（${progress(latest.data)}）を読み込む。自動セーブをこの控えに置き換えて再開する。`, index, 'load', async () => {
           const source = readSlot(key);
           if (source.state !== 'ready' || source.raw !== latest.raw) {
-            render('控えが変更されたか、読み込めませんでした。', index, 'load');
+            render('控えが変更されたか、読み込めなかった。', index, 'load');
             return;
           }
           loading = true;
-          render('読み込み中です。');
+          render('読み込み中……');
           try {
             await resume(source.data);
             loading = false;
             dialog.close();
           } catch {
             loading = false;
-            render('再開できませんでした。', index, 'load');
+            render('再開できなかった。', index, 'load');
           }
         });
       };
@@ -185,7 +185,7 @@ export function mountSaveSlots<T extends Snapshot>(
       }
     });
 
-    status.textContent = message || (hasAutosave ? '' : '保存できる自動セーブがありません。');
+    status.textContent = message || (hasAutosave ? '' : '保存できる自動セーブがない。');
   }
 
   const open = () => {

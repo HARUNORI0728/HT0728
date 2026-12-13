@@ -79,7 +79,7 @@ export function renderTentCare(c: TentCtx) {
       }));
     }
     body.appendChild(grid);
-    body.appendChild(btn(guests.length ? `${guests.map(nameOf).join('と')}を誘って食卓を囲む` : '仲間を選んでください', async () => {
+    body.appendChild(btn(guests.length ? `${guests.map(nameOf).join('と')}を誘って食卓を囲む` : '仲間を選ぼう', async () => {
       const who = [...guests];
       const r = shareMeal(camp.bonds, who);
       camp.tent = { ...tent, meal: true }; guests = [];

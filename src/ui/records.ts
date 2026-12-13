@@ -38,7 +38,7 @@ export function renderRecords(root: HTMLElement, runs: readonly RunStats[]): voi
     element(doc, 'h3', 'クリア戦績'),
   );
   if (!runs.length) {
-    root.append(element(doc, 'p', 'クリアすると、ここに周回ごとの戦績が表示されます。', 'hint'));
+    root.append(element(doc, 'p', 'クリアすると、ここに周回ごとの戦績が出る。', 'hint'));
     return;
   }
 

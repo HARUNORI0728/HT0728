@@ -104,7 +104,7 @@ slot(1)[0].onclick();
 assert.equal(storage.size, 2);
 
 slot(0)[1].onclick();
-assert.match(confirmationText(), /控え 1.*第4章.*自動セーブをこの控えに置き換えて再開します。/);
+assert.match(confirmationText(), /控え 1.*第4章.*自動セーブをこの控えに置き換えて再開する。/);
 assert.equal(document.activeElement, confirmationButtons()[0]);
 let prevented = false;
 dialog.cancel({ preventDefault() { prevented = true; } });

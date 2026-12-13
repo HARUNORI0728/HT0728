@@ -12,7 +12,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls =
 export function renderCompanions(root: HTMLElement, roster: Unit[], bonds: Bonds): void {
   const members = new Map(roster.filter(u => u.team === 'blue' && !u.guest).map(u => [u.id, u]));
   if (!members.size) {
-    root.replaceChildren(element('p', '図鑑に載っている仲間はまだいません。', 'hint'));
+    root.replaceChildren(element('p', '図鑑に載っている仲間はまだいない。', 'hint'));
     return;
   }
 
@@ -74,7 +74,7 @@ export function renderCompanions(root: HTMLElement, roster: Unit[], bonds: Bonds
       relations.append(row);
     }
     if (relations.childElementCount) card.append(relations);
-    else card.append(element('p', '加入済みの支援相手はいません。', 'hint'));
+    else card.append(element('p', '加入済みの支援相手はいない。', 'hint'));
   }
 
   for (const unit of members.values()) {

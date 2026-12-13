@@ -65,8 +65,8 @@ renderCompanions(root, [rudeus, sylphiette], { [activeKey]: { pts: 0, rank: 4 } 
 assert.match(root.textContent, /支援 S.*結婚/);
 renderCompanions(root, [{ ...rudeus, name: '<b>仲間</b>' }], bonds);
 assert(root.textContent.includes('<b>仲間</b>'));
-assert.match(root.textContent, /加入済みの支援相手はいません/);
+assert.match(root.textContent, /加入済みの支援相手はいない/);
 renderCompanions(root, [guest], bonds);
-assert.match(root.textContent, /図鑑に載っている仲間はまだいません/);
+assert.match(root.textContent, /図鑑に載っている仲間はまだいない/);
 
 console.log('Companion selection, support progress and roster visibility passed.');
