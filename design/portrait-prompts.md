@@ -201,3 +201,15 @@ Wide cinematic anime illustration for a Japanese tactical fantasy RPG event scen
 | ev_sylphie_companion | 後日談・シルフィエット（仲間）。若木の背を測る | `Harvest-season afternoon on the hill, medium shot, she stands alone beside a young tree and measures its height against her palm, looking at the viewer with a gentle smile that carries a hint of wistfulness, golden light and drifting leaves.` |
 | ev_eris_sheathe | 第9章の終幕。縛られたダリウスの前で剣を収める | `Night inside a noble's mansion hall lit by torches, medium shot, she stands before a bound kneeling man seen at the edge of the frame, slowly sliding her sword back into the scabbard, looking down with a hard, restrained, sorrowful expression, red ponytail swaying.` |
 | ev_eris_wedding | 後日談・エリス（結婚）。村の道場の朝（慰霊の石はロアにあり別の場所なので描かない。遠景にロアの城壁跡だけ） | `Clear morning in front of a small village sword dojo with a wooden training yard, wide shot, she grins with her wooden sword on her shoulder and holds out a hand toward the viewer, the distant silhouette of a ruined city wall on the horizon, warm sunlight, confident and tender smile.` |
+
+### イベント絵（アリエル専用。2026-12-17 追加）
+
+アリエルの一枚絵が告白の1枚（`ariel`）だけだったため、ユーザー承認のうえで3枚を追加。置き場所は `assets/events/<ID>.png`、16:9、全年齢向け。場面は本作用の書き下ろし。
+プロンプトは「イベント絵の共通スタイル」→ アリエルの外見文（ariel。**細剣は場面の指定にあるときだけ持たせる**）→ 下の場面文、の順に並べる。ルーデウスは後ろ姿か画面端。
+優先順：ev_ariel_confide → ev_ariel_nap → ev_ariel_chapel。
+
+| ID | 場面（台本の場所） | 場面文 |
+|---|---|---|
+| ev_ariel_confide | 第8章の幕間「王女の弱音」（script-ch6-8.md）。消えかけた焚き火のそばで、地図を膝に弱音をこぼす | `Late night beside a dying campfire at the edge of a refugee camp, medium shot, she sits alone on a log with a large hand-drawn map spread across her knees, her fingertips pressing the map so hard they turn pale, her usual composed smile gone, eyes lowered with quiet fear and grief, faint embers drifting, a young man standing at the edge of the frame seen from behind.` |
+| ev_ariel_nap | ふたりの時間・アリエル・2「王女の休日」（script-romance.md）。草の上の昼寝 | `Bright lazy afternoon on a wide green grassland under drifting white clouds, wide shot from slightly above, she lies on the grass asleep with her head resting lightly on the shoulder of a young man seen only partly at the edge of the frame, her gown spread on the grass, a folded paper schedule slipping from her hand, peaceful unguarded sleeping face with a faint smile.` |
+| ev_ariel_chapel | 第4章の開幕（script-ch3-5.md）。崩れた礼拝堂で一行を迎える初対面 | `Soft afternoon light through a faded broken stained-glass window in a half-ruined stone chapel, medium-wide shot, she stands poised beneath the window with hands folded, greeting the viewer with a gracious but appraising smile, as if measuring their worth, a hooded slender guard with a strand of white hair and a young knight standing behind her in the shadows, dust motes in the light.` |

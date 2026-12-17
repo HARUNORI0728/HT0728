@@ -82,7 +82,7 @@ function planOf(s) {
   if (n === 5 && s.turn <= 7) { p.anchorOf = { sara: [9, 3] }; } // 前半は野営地の天幕で迎え撃つ。サラは本隊が森へ入るまで岩山（登り口は南だけ）に残る
   if (n === 6) { p.r = 4; }                                  // 食糧庫のまわり
   if (n === 7) { p.plugFrom = 1; }                           // 船着き場を早めに塞ぐ
-  if (n === 10 && st === 0) { p.anchor = [5, 12]; p.r = 3; } // 廃宿の砦と林で凌ぐ
+  if (n === 10 && st === 0) { p.anchor = [5, 12]; p.r = 3; p.escort = true; } // 廃宿の砦と林で凌ぐ。倒せないオルステッド（隣接の掌打のみ）からはルーデウスを壁で囲って守る
   return p;
 }
 
@@ -168,6 +168,18 @@ function Sim(rnd, log) {
     return d;
   }
 
+  // (x, y) の隣で、自分以外が立てる空きマス（地形で入れない・味方/敵がいるマスは数えない）。
+  function openSides(s, p, self) {
+    const H = s.map.length, W = s.map[0].length;
+    let n = 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = p.x + dx, y = p.y + dy;
+      if (x < 0 || y < 0 || x >= W || y >= H || !isFinite(moveCost(s.map[y][x], 'foot'))) continue;
+      if (s.units.some(v => v !== self && v.hp > 0 && !v.left && v.x === x && v.y === y)) continue;
+      n++;
+    }
+    return n;
+  }
   function decide(s, u, plan, reach) {
     const foes = L.alive(s, 'red'), mt = CLASSES[u.cls].mtype, mov = CLASSES[u.cls].mov;
     const vip = fragile(s, u, plan), healer = isHealer(u);
@@ -220,6 +232,12 @@ function Sim(rnd, log) {
         const dn = Math.min(...foes.map(f => L.dist(p, f)));
         const an = allies.length ? Math.min(...allies.map(a => Math.min(...foes.map(f => L.dist(a, f))))) : 99;
         if (dn < an) base -= (an - dn) * (u.guest ? 2 : 0.7);
+      }
+      // 護衛（10章前半）：倒せない近接のボスがいるあいだ、敗北条件のキャラの隣を味方で埋めて殴らせない（人がふつうにやる壁）。
+      // 守られる側は、隣の空きマスが少ない（壁・端に寄った）場所を選ぶ。
+      if (plan.escort && foes.some(f => f.unkillable)) {
+        if (vip) base -= openSides(s, p, u) * 1.5;
+        else if (plan.vip.size) for (const v of allies) if (plan.vip.has(v.id) && L.dist(p, v) === 1) base += 6;
       }
       // cohesion: lone units get picked apart
       const near = allies.filter(a => L.dist(a, p) <= 3).length;
@@ -345,7 +363,7 @@ function Sim(rnd, log) {
         let pick = null;
         for (const u of todo) {
           const b = decide(s, u, plan, plan.vip.has(u.id) ? reachOpen : reach);
-          const pri = (b.target ? 100 + (b.gain ?? 0) : 0) + (b.seize || b.escape ? 1000 : 0) + (isHealer(u) && !b.target ? -200 : 0) + (plan.vip.has(u.id) && !b.target ? -50 : 0);
+          const pri = (b.target ? 100 + (b.gain ?? 0) : 0) + (b.seize || b.escape ? 1000 : 0) + (isHealer(u) && !b.target ? -200 : 0) + (plan.vip.has(u.id) && !b.target ? (plan.escort ? 500 : -50) : 0);
           if (!pick || pri > pick.pri) pick = { u, b, pri };
         }
         const { u, b } = pick;
