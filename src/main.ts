@@ -27,9 +27,10 @@ import { RES, T } from './render/common';
 import { FLOAT_LIFE, captureDying, drawCursor, drawDying, drawEdgeMarks, drawFloat, drawTile, drawVignette, type Dying, type Float } from './render/fx';
 import { drawTerrain } from './render/terrain';
 import { drawVisit, drawVisitBadge } from './render/visits';
-import { drawIcon, drawUnit } from './render/units';
+import { drawIcon, drawUnit, imageKey } from './render/units';
 import { SCENES, SCENE_ORDER, type SceneId } from './script/scenes';
-import { faceHtml, idForName, idForUnit, loadMapArt, loadUnitArt, mapArtUrl, portraitUrl, preloadPortrait, spriteUrl } from './render/art';
+import { faceHtml, idForName, idForUnit, loadMapArt, loadUnitArtFor, mapArtUrl, portraitUrl, preloadPortrait, spriteUrl, whenArt } from './render/art';
+import { chapterAssets, prefetchChapter, prefetchLog } from './render/prefetch';
 import { BLOCKING, changedTiles, drawGrid, drawGuideMarks, paintedLayer } from './render/mapart';
 import { audio } from './audio/engine';
 import { chooseMapTrack, engagedBoss, openingTrack, restoresMapTrack } from './audio/map-track';
@@ -1107,6 +1108,7 @@ async function cutin(att: Unit, def: Unit, crit = false) {
 }
 /** Loads the portraits this chapter's fights and talks will use, so the first cut-in does not pop in late. */
 function preloadChapterArt() {
+  loadUnitArtFor(new Set([...S.units.map(imageKey), ...chapterAssets(S.chapter).sprites]));
   for (const u of S.units) { const id = idForUnit(u); if (id) { preloadPortrait(id); preloadPortrait(id, 'angry'); } }
 }
 /**
@@ -1244,7 +1246,7 @@ async function practiceEnd(win: boolean) {
     msg = `練習「${p.name}」に勝利！　銀 +${gold}。${ups.length ? `（${ups.join('、')}）` : ''}　この章間の練習は、あと${practiceLeft()}回。`;
   }
   inBattle = false; engaged.clear(); save();
-  if (c) showCamp(msg); else showTitle();
+  if (c) { showCamp(msg); $('camp').scrollTop = 0; } else showTitle(); // the result line sits at the top of the camp
 }
 /** 練習を始める：名簿から選んだ仲間で出撃し、敵の Lv を出撃した仲間の平均（実効Lv）に合わせる。 */
 function startPractice(index: number, picks?: string[]) {
@@ -1264,6 +1266,7 @@ function renderPracticePick() {
   const c = camp!, left = practiceLeft();
   $('campTabs').hidden = true; $('campBtns').hidden = true; $('campGold').hidden = true;
   $('campTitle').textContent = '練習（フリー戦）';
+  $('camp').scrollTop = 0;
   const body = $('campBody'); body.innerHTML = '';
   body.appendChild(el('p', 'hint', `クリアした章の地図で、小さな戦闘をする。経験値は本編の半分、勝つと銀が少し、支援の絆も進む。負けても失うものはない（倒れた仲間も離脱しない）。敵は出撃した仲間の平均より少し弱い。<br>この章間に勝てるのは${PRACTICE_LIMIT}回まで（あと<b>${left}</b>回）。`));
   for (const p of practicesFor(c.cleared)) {
@@ -1540,6 +1543,9 @@ function showCamp(msg = '') {
   $('title').hidden = true; $('camp').hidden = false;
   audio.bgm('camp');
   renderCamp();
+  // 次の章の絵と曲を、キャンプにいるあいだに裏で読んでおく（キャンプの画面の絵を先に）。
+  const next = camp.next;
+  if (has) setTimeout(() => { if (camp?.next === next && !$('camp').hidden) prefetchChapter(next); }, 1200);
 }
 /** 結婚相手の一行（キャンプ画面の見出しの下）。 */
 function renderWed() {
@@ -1994,6 +2000,7 @@ async function start(state: State, intro: boolean) {
   routes = route = impact = null;
   lastSelected = null;
   S = withSchool(state); mode = 'busy'; inspect = sel = picked = null; inBattle = true; engaged.clear();
+  preloadChapterArt(); // the chapter's sprites and portraits start loading while the map is painted
   $('camp').hidden = true; $('title').hidden = true;
   // The terrain is painted at the canvas's final resolution (RES), so it is as crisp as the figures. That takes
   // a moment on big maps: say so first, so the screen does not look frozen.
@@ -2147,7 +2154,14 @@ $('speedBtn').onclick = () => {
 };
 syncSpeedBtn();
 showTitle();
-loadUnitArt();
+// 起動時の読み込み：タイトルの絵を先に。届いてから（遅い回線でも最大2.5秒で）、最初に遊ぶ章（新しく始めるなら
+// 序章と第1章、セーブがあればその章）の絵と曲を裏で読む。マップの人物の絵は章を始めるときに、その章の分だけ読む。
+{
+  const saved = load();
+  const first = saved?.battle ? saved.battle.chapter : saved?.camp ? saved.camp.next : 0;
+  const go = () => prefetchChapter(first, !saved);
+  if (BG_ART.title) void whenArt([BG_ART.title], 2500).then(go); else go();
+}
 requestAnimationFrame(render);
 (window as any).__game = {
   /** Test helper: the face badge HTML used by the panels. */
@@ -2210,7 +2224,7 @@ requestAnimationFrame(render);
   /** Test helpers: a full-screen moment, and one battle between two units on the map (for screenshots of the effects). */
   showcase: (o: ShowOpts, ms = 1500) => showcase(o, ms), portrait: (id: string, face?: Parameters<typeof portraitUrl>[1]) => picOf(id, face), battle: (att: Unit, wid: string, def: Unit) => battle(att, wid, def), skillBand: (u: Unit, n: string) => skillBand(u, n),
   /** Logs: stages, ending parts, backgrounds / event pictures shown. */
-  stageLog, endingLog, artLog,
+  stageLog, endingLog, artLog, prefetchLog,
   get married() { return camp ? marriedTo(camp.bonds) : []; },
   /** Development: what a support pair's next conversation is (scene title, or null for data.ts / placeholder). */
   supportScene: (a: string, b: string, rank: string) => { const p = SUPPORTS.find(q => pairKey(q.a, q.b) === pairKey(a, b)); return p ? supportScene(p, rank as 'C') : null; },

@@ -47,6 +47,10 @@ MANIFEST = os.path.join(ROOT, 'src', 'art-manifest.ts')
 
 UNIT_SIZE = 256
 PORTRAIT_H = 720
+# WebP quality. Portraits are shown at most ~820 CSS px tall (src/index.html --ph) and painted maps are stretched
+# over the map, so 80 keeps them clean while saving about 10% (portraits) and 22% (maps) over the earlier 84 / 86.
+PORTRAIT_Q = 80
+MAP_Q = 80
 FACES = ('normal', 'smile', 'angry', 'sad', 'dere')
 WEBP = features.check('webp')
 EXT = '.webp' if WEBP else '.png'
@@ -114,7 +118,7 @@ def main():
         else:
             with Image.open(src) as im:
                 w = round(im.width * PORTRAIT_H / im.height)
-                save(shrink(im, (w, PORTRAIT_H)), dst, 84)
+                save(shrink(im, (w, PORTRAIT_H)), dst, PORTRAIT_Q)
             made += 1
         portraits.setdefault(pid, {})[face] = f'assets/portraits/{name}{EXT}?v={short_hash(dst)}'
 
@@ -149,7 +153,7 @@ def main():
                     cap = min(cap, g.width // GUIDE_TILE * MAP_TILE_MAX)
             with Image.open(src) as im:
                 w = min(cap, im.width)
-                save(shrink(im, (w, round(im.height * w / im.width))), dst, 86, opaque=True)
+                save(shrink(im, (w, round(im.height * w / im.width))), dst, MAP_Q, opaque=True)
             made += 1
         maps[key] = f'assets/maps/{key}{EXT}?v={short_hash(dst)}'
     # a painted map whose source was removed must not stay listed (the game would keep showing it)

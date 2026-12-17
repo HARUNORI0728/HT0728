@@ -8,7 +8,7 @@ import { CLASSES, chapterDef, hasChapter, type EnemyDef, type Line } from '../da
 import { SCENES, type SceneId } from '../script/scenes';
 import { chooseMapTrack } from '../audio/map-track';
 import { fileUrl } from '../audio/engine';
-import { bgUrl, eventUrl, idForName, loadUnitArtFor, mapArtUrl, portraitUrl, prefetchImage, type Face } from './art';
+import { bgUrl, eventUrl, idForName, loadUnitArtFor, mapArtUrl, portraitUrl, prefetchImage, whenArt, type Face } from './art';
 import { imageKey } from './units';
 
 const fast = () => typeof window !== 'undefined' && !!(window as any).__fast;
@@ -45,14 +45,12 @@ export function chapterAssets(index: number, story = false) {
     const sc = sceneOf(id); if (!sc) continue;
     for (const u of linesArt(sc.lines, sc.bg)) images.add(u);
   }
-  // Music: the opening scene's cues, then the map's own tracks.
-  for (const id of [...(story && ch.prologue ? [ch.prologue] : []), ch.intro]) {
-    const sc = sceneOf(id); if (!sc) continue;
-    if (sc.bgm && sc.bgm !== 'none') tracks.add(sc.bgm);
-    for (const l of sc.lines) if (l.bgm && l.bgm !== 'none') tracks.add(l.bgm);
-  }
+  // Music (about 1MB a track, so only two): the track the first conversation opens with, and the map's own track.
+  // The others stream when they start, as before.
+  const open = sceneOf(story && ch.prologue ? ch.prologue : ch.intro);
+  const cue = open?.bgm ?? open?.lines.find(l => l.bgm)?.bgm;
+  if (cue && cue !== 'none') tracks.add(cue);
   tracks.add(chooseMapTrack(index + 1, 'blue', false, ch.bgm));
-  tracks.add(chooseMapTrack(index + 1, 'red', false, ch.bgm));
   return { images: [...images], sprites: [...sprites], tracks: [...tracks] };
 }
 
@@ -67,12 +65,12 @@ export function prefetchTrack(name: string) {
 
 /** Test log: chapters read ahead (index, and why). */
 export const prefetchLog: { index: number; story: boolean }[] = [];
-/** Reads chapter `index` ahead (pictures and sprites at low priority, then its tracks). */
+/** Reads chapter `index` ahead: pictures and sprites at low priority, then (once they are in, or after a while) its tracks. */
 export function prefetchChapter(index: number, story = false) {
   if (!hasChapter(index)) return;
   prefetchLog.push({ index, story });
   const a = chapterAssets(index, story);
   loadUnitArtFor(a.sprites, true);
   for (const u of a.images) prefetchImage(u);
-  for (const t of a.tracks) prefetchTrack(t);
+  void whenArt(a.images, 20000).then(() => { for (const t of a.tracks) prefetchTrack(t); });
 }

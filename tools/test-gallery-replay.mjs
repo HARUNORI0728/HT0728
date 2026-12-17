@@ -55,6 +55,7 @@ const context = createContext({
   document, HTMLElement: Element, galleryMode: true, CHARS: {}, window: {},
   audio: { sfx(sound) { sounds.push(sound); }, bgm(track) { bgm.push(track); } },
   idForName: () => null, preloadPortrait() {}, portraitUrl: () => null, eventUrl: () => null,
+  linesArt: () => [], artSettled: () => true, whenArt: async () => {},
 });
 runInContext(script, context);
 

@@ -2,16 +2,31 @@
 // src/audio-manifest.ts, the list of tracks that have a file. Tracks without one play the synthesized placeholder
 // (src/audio/songs.ts). Run by build.mjs; needs nothing but Node.
 //
+// - With ffmpeg (libvorbis) on the PATH, .ogg tracks are re-encoded at VORBIS_Q (about 96kbps; the delivered files are
+//   about 150kbps) to roughly halve the download on phones; without it they are copied as delivered.
 // - A copy newer than its source is skipped. Copies whose source was removed are deleted, so taking a file out of
 //   assets/ brings the placeholder back on the next build.
 // - The manifest is rewritten only when it changes; ?v= is a short content hash so hosts do not serve stale audio.
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 
 const SRC = 'assets/audio/bgm', OUT = 'play/assets/audio/bgm', MANIFEST = 'src/audio-manifest.ts';
 const NAMES = new Set(['title', 'prologue', 'camp', 'map_dawn', 'map_resolve', 'map_final', 'map_enemy', 'boss', 'crisis', 'daily', 'comedy', 'sad',
   'resolve', 'mystery', 'romance', 'family', 'orsted', 'final_boss', 'ending', 'victory', 'defeat', 'levelup', 'classchange', 'support']);
 const EXT = ['.mp3', '.ogg'];
+const VORBIS_Q = '2';
+const ffmpeg = !spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' }).stdout?.includes('libvorbis') ? null : 'ffmpeg';
+/** Re-encodes an .ogg track smaller (ffmpeg) or copies it; a failed encode falls back to the copy. */
+function put(src, dst, ext) {
+  if (ffmpeg && ext === '.ogg') {
+    const tmp = dst + '.tmp.ogg';
+    const r = spawnSync(ffmpeg, ['-v', 'error', '-y', '-i', src, '-map_metadata', '-1', '-c:a', 'libvorbis', '-q:a', VORBIS_Q, tmp]);
+    if (r.status === 0 && existsSync(tmp) && statSync(tmp).size < statSync(src).size) { copyFileSync(tmp, dst); rmSync(tmp); return; }
+    if (existsSync(tmp)) rmSync(tmp);
+  }
+  copyFileSync(src, dst);
+}
 
 const files = existsSync(SRC) ? readdirSync(SRC).filter(f => EXT.some(e => f.toLowerCase().endsWith(e))).sort() : [];
 mkdirSync(OUT, { recursive: true });
@@ -21,7 +36,7 @@ for (const f of files) {
   const name = f.slice(0, f.lastIndexOf('.')), ext = f.slice(f.lastIndexOf('.')).toLowerCase();
   if (!NAMES.has(name)) { console.warn(`build-audio: ${f} は曲リストにない名前です（無視します）`); continue; }
   const src = `${SRC}/${f}`, dst = `${OUT}/${name}${ext}`;
-  if (!existsSync(dst) || statSync(dst).mtimeMs < statSync(src).mtimeMs || statSync(dst).size !== statSync(src).size) { copyFileSync(src, dst); copied++; }
+  if (!existsSync(dst) || statSync(dst).mtimeMs < statSync(src).mtimeMs) { put(src, dst, ext); copied++; }
   const hash = createHash('sha1').update(readFileSync(dst)).digest('hex').slice(0, 8);
   (list[name] ??= []).push(`assets/audio/bgm/${name}${ext}?v=${hash}`);
 }
