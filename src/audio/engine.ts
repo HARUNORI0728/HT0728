@@ -357,7 +357,7 @@ export class Engine {
 const num = (v: unknown, d: number) => (typeof v === 'number' && v >= 0 && v <= 100 ? v : d);
 
 /** The delivered file for a track that this browser can play (mp3 preferred), or null. */
-function fileUrl(name: string): string | null {
+export function fileUrl(name: string): string | null {
   const list = BGM_FILES[name];
   if (!list?.length) return null;
   if (typeof Audio === 'undefined') return list[0];

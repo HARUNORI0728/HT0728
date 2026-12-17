@@ -236,8 +236,8 @@ function Sim(rnd, log) {
       // 護衛（10章前半）：倒せない近接のボスがいるあいだ、敗北条件のキャラの隣を味方で埋めて殴らせない（人がふつうにやる壁）。
       // 守られる側は、隣の空きマスが少ない（壁・端に寄った）場所を選ぶ。
       if (plan.escort && foes.some(f => f.unkillable)) {
-        if (vip) base -= openSides(s, p, u) * 1.5;
-        else if (plan.vip.size) for (const v of allies) if (plan.vip.has(v.id) && L.dist(p, v) === 1) base += 6;
+        if (vip) base -= openSides(s, p, u) * 3;
+        else if (plan.vip.size) for (const v of allies) if (plan.vip.has(v.id) && L.dist(p, v) === 1) base += 15;
       }
       // cohesion: lone units get picked apart
       const near = allies.filter(a => L.dist(a, p) <= 3).length;

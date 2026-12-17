@@ -12,12 +12,13 @@ export type { Face };
 
 const images = new Map<string, HTMLImageElement>();
 const failed = new Set<string>();
-/** Starts loading a picture once; `ready` reports whether it decoded. */
-function load(url: string, done?: (img: HTMLImageElement) => void) {
+/** Starts loading a picture once; `ready` reports whether it decoded. `low` = a read-ahead (yields to what is on screen). */
+function load(url: string, done?: (img: HTMLImageElement) => void, low = false) {
   let img = images.get(url);
   if (!img) {
     img = new Image();
     img.decoding = 'async';
+    if (low) (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = 'low';
     img.onload = () => done?.(img!);
     img.onerror = () => { failed.add(url); };
     img.src = url;
@@ -30,6 +31,30 @@ const ready = (img: HTMLImageElement | undefined) => !!img && img.complete && im
 /** Loads every map sprite (about 0.7MB). Each one replaces its vector figure as soon as it arrives. */
 export function loadUnitArt() {
   for (const [k, url] of Object.entries(UNIT_ART)) load(url, img => setUnitImage(k, img));
+}
+/**
+ * Loads the map sprites with these image keys (render/units.ts imageKey) only: the ones a chapter uses. Until one
+ * arrives (or if it fails) the vector figure is drawn. `low` = a read-ahead.
+ */
+export function loadUnitArtFor(keys: Iterable<string>, low = false) {
+  for (const k of keys) { const url = UNIT_ART[k]; if (url) load(url, img => setUnitImage(k, img), low); }
+}
+/** Starts reading a picture ahead of time at low priority (the chapter after the camp, the next conversation). */
+export function prefetchImage(url: string | null | undefined) { if (url) load(url, undefined, true); }
+/** Whether every picture has arrived or failed (nothing left to wait for). Pictures not asked for yet count as waiting. */
+export const artSettled = (urls: string[]) => urls.every(u => failed.has(u) || ready(images.get(u)));
+/**
+ * Waits until these pictures have arrived or failed, at most `ms` (a slow line never stops the game: what is missing
+ * is drawn by code, or shows a gradient, until it arrives).
+ */
+export function whenArt(urls: string[], ms: number): Promise<void> {
+  const each = urls.map(u => new Promise<void>(res => {
+    const img = load(u);
+    if (ready(img) || failed.has(u)) return res();
+    img.addEventListener('load', () => res(), { once: true });
+    img.addEventListener('error', () => res(), { once: true });
+  }));
+  return Promise.race([Promise.all(each).then(() => {}), new Promise<void>(r => setTimeout(r, ms))]);
 }
 
 // ---------- who is who ----------

@@ -2,6 +2,7 @@
 // 数値は data.ts / logic.ts の規則から取る（書き写しの食い違いを防ぐ）。
 import { RANK_PTS, S_LIMIT, S_LIMIT_DEFAULT, SUPPORT_BONUS, SUPPORT_CAP, SUPPORT_GAIN, SUPPORT_RANGE, TERRAIN, TRIANGLE, WTYPE_NAMES, ZOC_COST, type WType } from '../data';
 import { ITEM_SLOTS, LINK_MAX, LINK_RANK, POTION_HEAL, WEAPON_SLOTS } from '../logic';
+import { PRACTICE_LIMIT } from '../chapters/practice';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -84,6 +85,13 @@ const SECTIONS: { id: string; title: string; html: () => string }[] = [
     <li><b>撤退</b>：第2章からは、自軍フェイズの待機中に「撤退する」（敗北画面では「キャンプに戻る」）で、出撃前のキャンプへ戻れる。その戦闘で得た経験値・銀・宝箱・倒れた仲間（クラシックの離脱も）は取り消し、キャンプでの買い物などはそのまま。</li>
     <li><b>敵の強さ</b>：ふつう／むずかしい（敵の能力が上がる。数と配置は同じ）。はじめから始めるときに選ぶ。</li>
     <li>副目標を達成すると、章クリア時に銀がもらえる。</li>
+  </ul>` },
+  { id: 'practice', title: '練習（フリー戦）', html: () => `<ul>
+    <li>章間のキャンプの「練習」で、クリアした章の地図を使った小さな戦闘ができる。控えの仲間の育成や、支援の絆を進めるのに使う。</li>
+    <li>敵は出撃した仲間の平均レベルより少し弱い。全滅させるか、決まったターン数を持ちこたえれば勝ち。会話・増援・宝箱はない。</li>
+    <li>経験値は本編の半分。勝つと銀が少しもらえ、絆も進む。勝てるのは1回の章間で${PRACTICE_LIMIT}回まで。</li>
+    <li>負けても失うものはない（クラシックでも倒れた仲間は離脱しない）。傷薬も減らない。途中で「撤退する」で切り上げられる（その戦闘の分は残らない）。</li>
+    <li>章の進行・クリア記録・実績には数えない。</li>
   </ul>` },
 ];
 

@@ -3,12 +3,15 @@
 // The speaker is lit, the listener dimmed. Speakers without a portrait (一般兵, narration) show just a name.
 import { CAST, CHARS, type Line } from '../data';
 import { drawPortrait } from '../render/units';
-import { bgUrl, eventUrl, fallbackGradient, idForName, portraitFailed, portraitUrl, preloadPortrait, preloadWide, type Face } from '../render/art';
+import { artSettled, bgUrl, eventUrl, fallbackGradient, idForName, portraitFailed, portraitUrl, preloadPortrait, preloadWide, whenArt, type Face } from '../render/art';
+import { linesArt } from '../render/prefetch';
 import { audio } from '../audio/engine';
 import { createDialogueLog } from './dialogue-log';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const fast = () => !!(window as any).__fast;
+/** Longest wait for a conversation's first pictures on a slow line (ms). */
+const LOAD_WAIT = 2500;
 
 /** A screenplay music cue: a track name, or 'none' for silence. */
 export const cueBgm = (name: string | undefined) => { if (name) audio.bgm(name === 'none' ? null : name); };
@@ -169,13 +172,21 @@ export function play(lines: Line[], opts: PlayOpts = {}): Promise<number> {
     // a choice is never skipped.
     $('dlgSkip').onclick = e => {
       e.stopPropagation();
-      if (history.isOpen() || !pick.hidden) return;
+      if (waiting || history.isOpen() || !pick.hidden) return;
       const rest = seq.slice(i);
       cueBgm(rest.filter(l => l.bgm).pop()?.bgm);
       const lastBg = rest.filter(l => l.bg !== undefined).pop();
       if (lastBg) { setBg(lastBg.bg); setCg(null); }
       i = seq.length; show();
     };
-    d.hidden = false; d.onclick = advance; show();
+    // The pictures of the first lines (portraits, background) that have not arrived yet: a short 「読み込み中」, at most
+    // LOAD_WAIT, then the scene goes on (what is still missing appears when it arrives, or stays drawn by code).
+    const first = linesArt(mono ? seq.filter(l => !l.text).slice(0, 2) : seq.slice(0, 6), mono ? undefined : opts.bg);
+    let waiting = !fast() && !artSettled(first);
+    d.hidden = false;
+    if (!waiting) { d.onclick = advance; show(); return; }
+    d.onclick = null; name.hidden = true; face.hidden = true; box.classList.add('loading');
+    text.textContent = '読み込み中…';
+    void whenArt(first, LOAD_WAIT).then(() => { waiting = false; box.classList.remove('loading'); d.onclick = advance; show(); });
   });
 }

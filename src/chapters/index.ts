@@ -11,6 +11,7 @@ import { ch08 } from './ch08';
 import { ch09 } from './ch09';
 import { ch10 } from './ch10';
 import { DEV_A, DEV_B } from './dev';
+import { practiceAt } from './practice';
 
 /** Every story chapter slot in order; null = not written yet. */
 export const CHAPTER_SLOTS: (Chapter | null)[] = [ch01, ch02, ch03, ch04, ch05, ch06, ch07, ch08, ch09, ch10];
@@ -24,7 +25,7 @@ export const CHAPTERS: Chapter[] = (firstGap < 0 ? CHAPTER_SLOTS : CHAPTER_SLOTS
 export const DEV_CHAPTERS: Record<number, Chapter> = { 90: DEV_A, 91: DEV_B };
 /** The chapter for a State / Camp index: story chapters, story slots written out of order, then test chapters. */
 export function chapterDef(i: number): Chapter {
-  return CHAPTERS[i] ?? CHAPTER_SLOTS[i] ?? DEV_CHAPTERS[i];
+  return CHAPTERS[i] ?? CHAPTER_SLOTS[i] ?? DEV_CHAPTERS[i] ?? practiceAt(i)?.chapter!;
 }
 /** Whether a chapter index exists (story, out-of-order slot, or test). */
-export const hasChapter = (i: number) => !!(CHAPTERS[i] ?? CHAPTER_SLOTS[i] ?? DEV_CHAPTERS[i]);
+export const hasChapter = (i: number) => !!(CHAPTERS[i] ?? CHAPTER_SLOTS[i] ?? DEV_CHAPTERS[i] ?? practiceAt(i));

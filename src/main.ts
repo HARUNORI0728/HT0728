@@ -1,6 +1,7 @@
 import { renderRecords } from './ui/records';
 import { renderCompanions } from './ui/companions';
 import { nextReady } from './ui/next-ready';
+import { PRACTICE_LIMIT, PRACTICE_EXP, practiceAt, practiceGold, practicesFor, scaledFoes } from './chapters/practice';
 // Screen, input and turn flow. Rules live in logic.ts.
 import { CAST, CHAPTERS, CHARS, CLASSES, RANKS, RANK_PTS, STAT_KEYS, STAT_NAMES, SCHOOLS, SKILLS, SUPPORTS, SUPPORT_BONUS, WEAPONS, WTYPE_NAMES, chapterDef, hasChapter, type EnemyDef, type Line, type Stats, type SupportPair } from './data';
 import {
@@ -9,7 +10,7 @@ import {
   WEAPON_SLOTS, benchExp, chapterPicks, rosterOf, sCount, sLimit, sortiePlan, spawnReinforcements, staves, stopTiles, terrainAt, threatTiles, tierOf, turnsLeft, unitAt, upgradeState, usable, weaponLabel,
   bossId, dueTalks, fightTalks, needsMet, onMap, talkKey, clearSlow, expBoost, familiarHeal, hasSkill, healingWind, skillsOf, shownVisits, visitFlag, visitsFor,
   CANDIDATES, advanceStage, answerConfession, applyAiSwitch, applyTerrainChanges, ensureMarried, isConfession, markedTiles, marriedTo, seizeFlag, stageBgm, stageOf,
-  LINK_NAME, type Bonds, type Difficulty, type SortiePlan, type State, type Unit,
+  LINK_NAME, effLv, type Bonds, type Difficulty, type SortiePlan, type State, type Unit,
 } from './logic';
 import { confessionScene, endingSequence, placeholderTalk, sceneById, supportScene, wifeLines, wifeTalksAvailable, type EndingCtx } from './story';
 import { adjacentBark, dailyLines, dailyTalksAvailable, dateTalksAvailable, fallBark, wedChapters, wedKey } from './story';
@@ -255,6 +256,8 @@ interface Camp {
   turns?: number; falls?: number; round?: number;
   /** 天幕の食卓・贈り物・稽古をこの章間に使ったか（ui/tent-ui.ts）。v6 の任意項目。章をクリアすると新しい Camp になり空に戻る。 */
   tent?: TentUse;
+  /** この章間に勝った練習（フリー戦）の回数。v6 の任意項目。章をクリアすると新しい Camp になり 0 に戻る。 */
+  practice?: number;
 }
 /**
  * seen = conversations watched (for the camp's 記録): scene ids (序章・開幕・終幕・幕間) and support talks
@@ -312,7 +315,7 @@ function normalize(d: any): SaveData | null {
   const c = d?.camp;
   let cp: Camp | null = null;
   if (c && Array.isArray(c.roster) && typeof c.next === 'number' && typeof c.cleared === 'number' && c.cleared >= 1) {
-    cp = { next: c.next, cleared: c.cleared, roster: c.roster.filter(validUnit), bonds: initBonds(c.bonds), difficulty: validDiff(c.difficulty), gold: Number.isFinite(c.gold) && c.gold > 0 ? Math.floor(c.gold) : 0, ...(c.ended === true ? { ended: true } : {}), ...(SCHOOLS.includes(c.school) ? { school: c.school } : {}), ...(c.hard === true ? { hard: true } : {}), ...(Array.isArray(c.bench) ? { bench: c.bench.filter((g: any) => g && typeof g.id === 'string' && typeof g.exp === 'number') } : {}), ...(Array.isArray(c.stash) ? { stash: c.stash.filter(validStash) } : {}), ...runStats(c), ...(validTent(c.tent) ? { tent: validTent(c.tent) } : {}) };
+    cp = { next: c.next, cleared: c.cleared, roster: c.roster.filter(validUnit), bonds: initBonds(c.bonds), difficulty: validDiff(c.difficulty), gold: Number.isFinite(c.gold) && c.gold > 0 ? Math.floor(c.gold) : 0, ...(c.ended === true ? { ended: true } : {}), ...(SCHOOLS.includes(c.school) ? { school: c.school } : {}), ...(c.hard === true ? { hard: true } : {}), ...(Array.isArray(c.bench) ? { bench: c.bench.filter((g: any) => g && typeof g.id === 'string' && typeof g.exp === 'number') } : {}), ...(Array.isArray(c.stash) ? { stash: c.stash.filter(validStash) } : {}), ...runStats(c), ...(validTent(c.tent) ? { tent: validTent(c.tent) } : {}), ...(fin(c.practice) ? { practice: Math.min(PRACTICE_LIMIT, fin(c.practice)) } : {}) };
     if (typeof c.endingId === 'string' && c.endingId) cp.endingId = c.endingId;
     if (!battle && chapterDef(cp.cleared - 1)?.ending && (cp.endingId || cp.ended)) {
       const clear = loadClear();
@@ -759,7 +762,7 @@ function askEndTurn() {
  * 撤退で戻る章間：この章へ出撃したときのキャンプ（戦闘中は書き換えないので、そのまま出撃前の状態）。
  * 第1章（その前に章間がない）では null で、撤退のボタンは出さない。
  */
-const retreatCamp = () => (camp && S && camp.next === S.chapter ? camp : null);
+const retreatCamp = () => (camp && S && (camp.next === S.chapter || !!practiceAt(S.chapter)) ? camp : null);
 function askRetreat() {
   info('<p>この章の戦闘を中断して、キャンプに戻る。戦闘の内容は取り消される。よいか？</p>');
   menu([['撤退する', retreat, 'primary'], ['もどる', idle, 'back']]);
@@ -774,8 +777,9 @@ function retreat() {
   if (!retreatCamp()) return;
   stopRush(); hideTutorial();
   sel = picked = inspect = null; stops = new Set(); threat = new Set(); menu([]);
+  const practice = !!practiceAt(S.chapter);
   inBattle = false; engaged.clear(); save();
-  showCamp('撤退した。態勢を整えて、もう一度挑もう。');
+  showCamp(practice ? '練習を切り上げた。経験値・銀・絆はこの戦闘の前のまま。' : '撤退した。態勢を整えて、もう一度挑もう。');
 }
 function selectUnit(u: Unit) {
   lastSelected = u;
@@ -920,7 +924,7 @@ function pickHeal(t: Unit) {
   info(`<div class="fc"><div class="n blue fcwho">${faceHtml(u, 'fcface')}<span>${u.name}</span></div><div class="k">杖</div><div class="n blue fcwho">${faceHtml(t, 'fcface')}<span>${t.name}</span></div>
     <div class="n">${WEAPONS[curW].name}</div><div class="k">回復</div><div class="n heal">+${amt}</div>
     <div class="n"></div><div class="k">HP</div><div class="n">${t.hp} → ${t.hp + amt} / ${t.st.hp}</div></div>
-    <p class="fcsup heal">経験値 +${healExp(amt)}</p>`);
+    <p class="fcsup heal">経験値 +${practiceExp(healExp(amt))}</p>`);
   menu([['回復する', async () => { mode = 'busy'; auto = null; await doHeal(u, curW, t); finish(u); }, 'primary'], ...autoItems(), ['もどる', goBack, 'back']]);
 }
 async function doHeal(u: Unit, sid: string, t: Unit) {
@@ -930,7 +934,7 @@ async function doHeal(u: Unit, sid: string, t: Unit) {
   await sleep(450);
   if (u.team === 'blue') await runTalks(dueTalks(S, w => w.type === 'firstHeal' && w.unit === u.id && (!w.target || w.target === t.id)));
   if (u.team === 'blue' && u.gr) {
-    const gains = addExp(u, expBoost(S, u, healExp(h)));
+    const gains = addExp(u, practiceExp(expBoost(S, u, healExp(h))));
     if (gains) audio.jingle('levelup');
     if (gains) await banner(`${u.name} レベルアップ！ Lv ${u.lv}　` + (gainText(gains) || '成長なし'), 1700);
   }
@@ -1170,11 +1174,11 @@ async function battle(att: Unit, wid: string, def: Unit) {
     S.flags.falls = (Number(S.flags.falls) || 0) + 1; // クリア記録の「倒れた仲間」
     const words = fallBark(S, fallen); // 結ばれた相手が倒れたときのひとこと（design/script-romance.md）
     if (words?.length) await play(words);
-    await banner(S.difficulty === 'classic' ? `${fallen.name}は重傷を負い、戦線離脱した` : `${fallen.name}は重傷を負い、撤退した（次の章で復帰）`, 1500);
+    await banner(practiceAt(S.chapter) ? `${fallen.name}は重傷を負い、撤退した（練習なので離脱はしない）` : S.difficulty === 'classic' ? `${fallen.name}は重傷を負い、戦線離脱した` : `${fallen.name}は重傷を負い、撤退した（次の章で復帰）`, 1500);
   } else if (!fallen) { const words = adjacentBark(S, att, def); if (words?.length) await play(words); } // 隣で戦うひとこと
   const me = att.team === 'blue' ? att : def, foe = me === att ? def : att;
   if (me.hp > 0 && me.gr) {
-    const gains = addExp(me, expBoost(S, me, expGain(me, foe, strikes)));
+    const gains = addExp(me, practiceExp(expBoost(S, me, expGain(me, foe, strikes))));
     if (gains) audio.jingle('levelup');
     if (gains) await banner(`${me.name} レベルアップ！ Lv ${me.lv}　` + (Object.keys(gains).map(k => STAT_NAMES[k as keyof typeof STAT_NAMES] + '+1').join(' ') || '成長なし'), 1700);
   }
@@ -1188,6 +1192,7 @@ async function checkEnd(): Promise<boolean> {
   stopRush();
   mode = 'busy'; hud();
   if (o === 'stage') { await stageChange(); return outcome(S) ? checkEnd() : false; }
+  if (practiceAt(S.chapter)) { await practiceEnd(o === 'win'); return true; }
   if (o === 'win') {
     await outcomeBanner(true);
     const ch = chapterDef(S.chapter);
@@ -1214,6 +1219,76 @@ async function checkEnd(): Promise<boolean> {
   }
   return true;
 }
+// ---------- 練習（フリー戦。chapters/practice.ts） ----------
+/** 練習中の経験値は本編の半分（最低1）。 */
+const practiceExp = (n: number) => (S && practiceAt(S.chapter) ? Math.max(1, Math.round(n * PRACTICE_EXP)) : n);
+/** この章間に練習で戦える残りの回数。 */
+const practiceLeft = () => (camp ? Math.max(0, PRACTICE_LIMIT - (camp.practice ?? 0)) : 0);
+/**
+ * 練習の決着。勝ち：出撃した仲間の Lv・経験値・能力・魔術の位をキャンプの名簿へ、絆もキャンプへ、銀を少し。
+ * 負け：何も持ち帰らない（倒れた仲間の離脱もない）。どちらも章の進行・クリア記録・合計ターンには触れない。
+ */
+async function practiceEnd(win: boolean) {
+  const p = practiceAt(S.chapter)!, c = camp;
+  await outcomeBanner(win);
+  let msg = `練習「${p.name}」は負けてしまった。練習なので、失ったものはない。`;
+  if (win && c) {
+    const gold = practiceGold(c.cleared), ups: string[] = [];
+    for (const u of S.units) {
+      if (u.team !== 'blue' || u.guest) continue;
+      const r = c.roster.find(x => x.id === u.id); if (!r) continue;
+      if (u.lv > r.lv) ups.push(`${u.name} Lv${u.lv}`);
+      r.lv = u.lv; r.exp = u.exp; r.st = { ...u.st }; r.hp = r.st.hp; if (u.arts) r.arts = { ...u.arts };
+    }
+    c.bonds = S.bonds; c.gold += gold; c.practice = Math.min(PRACTICE_LIMIT, (c.practice ?? 0) + 1);
+    msg = `練習「${p.name}」に勝利！　銀 +${gold}。${ups.length ? `（${ups.join('、')}）` : ''}　この章間の練習は、あと${practiceLeft()}回。`;
+  }
+  inBattle = false; engaged.clear(); save();
+  if (c) showCamp(msg); else showTitle();
+}
+/** 練習を始める：名簿から選んだ仲間で出撃し、敵の Lv を出撃した仲間の平均（実効Lv）に合わせる。 */
+function startPractice(index: number, picks?: string[]) {
+  const c = camp, p = practiceAt(index);
+  if (!c || !p) return false;
+  const st = newChapter(index, c.roster, c.bonds, c.difficulty, picks, !!c.hard);
+  const blue = st.units.filter(u => u.team === 'blue');
+  if (!blue.length) return false;
+  const avg = blue.reduce((a, u) => a + effLv(u), 0) / blue.length;
+  let uid = Math.max(...st.units.map(u => u.uid)) + 1;
+  st.units = [...blue, ...scaledFoes(p, avg).map(e => makeEnemy(e, uid++, c.hard ? p.from - 1 : undefined))];
+  void start(st, false);
+  return true;
+}
+/** 「練習」：選べる練習の一覧（キャンプの本文に出す）。 */
+function renderPracticePick() {
+  const c = camp!, left = practiceLeft();
+  $('campTabs').hidden = true; $('campBtns').hidden = true; $('campGold').hidden = true;
+  $('campTitle').textContent = '練習（フリー戦）';
+  const body = $('campBody'); body.innerHTML = '';
+  body.appendChild(el('p', 'hint', `クリアした章の地図で、小さな戦闘をする。経験値は本編の半分、勝つと銀が少し、支援の絆も進む。負けても失うものはない（倒れた仲間も離脱しない）。敵は出撃した仲間の平均より少し弱い。<br>この章間に勝てるのは${PRACTICE_LIMIT}回まで（あと<b>${left}</b>回）。`));
+  for (const p of practicesFor(c.cleared)) {
+    const b = document.createElement('button');
+    b.className = 'pick practice'; b.dataset.practice = String(p.index); b.disabled = left <= 0;
+    b.innerHTML = `<span class="pname"><b>${esc(p.name)}</b><span>${esc(chapterDef(p.from - 1).title.split(/\s+/)[0])}の地図</span></span><small>${esc(p.desc)}</small><em>${left > 0 ? '選ぶ' : '済み'}</em>`;
+    b.onclick = () => {
+      const plan = sortiePlan(p.index, c.roster);
+      prep = { index: p.index, plan, picks: [...plan.picks] };
+      campMsg(''); renderPrep();
+    };
+    body.appendChild(b);
+  }
+  const row = el('div', 'row prepBtns');
+  row.appendChild(btn('キャンプにもどる', () => showCamp()));
+  body.appendChild(row);
+}
+/** キャンプの「練習」ボタン：クリアした章に練習があり、物語が終わっていないときだけ。 */
+function syncPracticeBtn() {
+  const b = $<HTMLButtonElement>('btnPractice'); if (!b || !camp) return;
+  b.hidden = !practicesFor(camp.cleared).length || !!camp.ended || pendingFinale();
+  const left = practiceLeft();
+  b.textContent = left > 0 ? `練習（あと${left}回）` : '練習（済み）';
+}
+
 /** The state at the start of the current chapter (from the camp, or a new game for chapter 1), with the same members picked on the sortie screen. */
 const chapterStart = () => keepCarry(camp ? undefined : S, withSchool(newChapter(S.chapter, camp?.next === S.chapter ? camp.roster : undefined, camp?.next === S.chapter ? camp.bonds : undefined, S.difficulty, camp?.next === S.chapter ? chapterPicks(S) : undefined, !!S.hard)));
 /** 三流派の心得：出撃準備で選んだ流派を、出撃するパウロに付ける。 */
@@ -1460,6 +1535,7 @@ function showCamp(msg = '') {
   campMsg(msg);
   const has = hasChapter(camp.next);
   const nb = $<HTMLButtonElement>('btnNext');
+  syncPracticeBtn();
   nb.disabled = !has && !pendingFinale(); nb.textContent = pendingFinale() ? '結末へ進む' : has ? '次の章へ' : camp.ended ? '物語は完結した' : `第${camp.next + 1}章は制作中です`;
   $('title').hidden = true; $('camp').hidden = false;
   audio.bgm('camp');
@@ -1814,9 +1890,10 @@ function renderPrep() {
   $('campTabs').hidden = true; $('campBtns').hidden = true; $('campGold').hidden = true;
   $('campTitle').textContent = `出撃準備　${chapterDef(p.index).title.replace(/\s+/g, '　')}`;
   const body = $('campBody'); body.innerHTML = '';
-  body.appendChild(el('p', 'hint', `出撃できるのは${plan.cap}人まで。必ず出撃する仲間は固定で、残り${plan.free}枠を名簿から選ぶ。`));
+  const practice = practiceAt(p.index);
+  body.appendChild(el('p', 'hint', practice ? `練習に出撃できるのは${plan.cap}人まで。控えの仲間を育てるのにも使える（経験値は本編の半分）。` : `出撃できるのは${plan.cap}人まで。必ず出撃する仲間は固定で、残り${plan.free}枠を名簿から選ぶ。`));
   body.appendChild(el('p', 'prepCount', `出撃 <b>${n}</b> / ${plan.cap}`));
-  body.appendChild(el('h3', 'prepHead', '必ず出撃'));
+  if (plan.fixed.length || plan.fixedOut.length) body.appendChild(el('h3', 'prepHead', '必ず出撃'));
   for (const f of plan.fixed) {
     const tag = f.guest ? 'ゲスト（護衛対象）' : f.recruit ? '新たに加入' : '固定';
     body.appendChild(el('div', 'pick fixed', `<span class="pname">${faceHtml(f.unit, 'pick')}<b>${esc(f.unit.name)}</b><span>${CLASSES[f.unit.cls].name}　Lv ${f.unit.lv}</span></span><small>${shortStats(f.unit)}</small><em>${tag}</em>`));
@@ -1841,8 +1918,8 @@ function renderPrep() {
   const su = schoolUnit(plan, p.picks);
   void su; // 三流派の心得は選択式をやめた（三つとも控えめに効く）
   const row = el('div', 'row prepBtns');
-  row.appendChild(btn(`この${n}人で出撃する`, () => { const picks = p.picks; prep = null; start(newChapter(p.index, c.roster, c.bonds, c.difficulty, picks, !!c.hard), true); }, 'primary', !p.picks.length && plan.free > 0));
-  row.appendChild(btn('キャンプにもどる', () => showCamp()));
+  row.appendChild(btn(`この${n}人で出撃する`, () => { const picks = p.picks; prep = null; if (practice) startPractice(p.index, picks); else start(newChapter(p.index, c.roster, c.bonds, c.difficulty, picks, !!c.hard), true); }, 'primary', !p.picks.length && plan.free > 0));
+  row.appendChild(btn(practice ? '練習の一覧にもどる' : 'キャンプにもどる', () => (practice ? renderPracticePick() : showCamp())));
   body.appendChild(row);
 }
 
@@ -1893,7 +1970,7 @@ function setTerrain(tc: HTMLCanvasElement, painted: boolean) {
  * (or if it fails), the drawn map is used, and the picture takes its place when it arrives.
  */
 async function paintTerrain() {
-  const seq = ++paintSeq, url = mapArtUrl(S.chapter + 1);
+  const seq = ++paintSeq, url = mapArtUrl(practiceAt(S.chapter)?.from ?? S.chapter + 1);
   const b = $('banner'); b.textContent = '地図を描いています'; b.hidden = false;
   await new Promise<void>(r => requestAnimationFrame(() => setTimeout(r, 0)));
   const t0 = performance.now();
@@ -2047,6 +2124,7 @@ $('btnDefeatTitle').onclick = () => showTitle();
 $('btnDefeatCamp').onclick = () => retreat();
 /** Next chapter: carries the roster (with classic losses), bonds and difficulty. */
 $('btnNext').onclick = goNext;
+$('btnPractice').onclick = () => { if (camp && practiceLeft() > 0) { campMsg(''); renderPracticePick(); } else campMsg('この章間の練習は済んだ。次の章をクリアすると、また練習できる。'); };
 $('btnToTitle').onclick = () => showTitle();
 for (const b of document.querySelectorAll<HTMLButtonElement>('#campTabs button')) b.onclick = () => { campTab = b.dataset.tab as CampTab; campMsg(''); renderCamp(); };
 $('gridBtn').onclick = () => {
@@ -2138,5 +2216,7 @@ requestAnimationFrame(render);
   supportScene: (a: string, b: string, rank: string) => { const p = SUPPORTS.find(q => pairKey(q.a, q.b) === pairKey(a, b)); return p ? supportScene(p, rank as 'C') : null; },
   sceneById,
   /** Test helpers: show the first-chapter tutorial now / its current step (-1 = hidden); open the help. */
+  /** Test helper: start a free battle (練習) from the camp: index 80…, picks = roster ids (default: the sortie screen's). */
+  practice: (index: number, picks?: string[]) => startPractice(index, picks),
   tutorial: () => startTutorial(), get tutorialStep() { return tutorialStep(); }, help: (id?: string) => openHelp(id),
 };
