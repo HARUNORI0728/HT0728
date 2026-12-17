@@ -56,6 +56,7 @@ const context = createContext({
   audio: { sfx(sound) { sounds.push(sound); }, bgm(track) { bgm.push(track); } },
   idForName: () => null, preloadPortrait() {}, portraitUrl: () => null, eventUrl: () => null,
   linesArt: () => [], artSettled: () => true, whenArt: async () => {},
+  clearMotion() {}, emote() {}, // 会話の演出（src/ui/emote.ts）は、この確認では何もしない
 });
 runInContext(script, context);
 

@@ -3,8 +3,13 @@ import { playDrum, playNote } from './voices';
 
 export type Sfx =
   | 'cursor' | 'select' | 'decide' | 'cancel' | 'button' | 'move' | 'hit' | 'crit' | 'miss' | 'kill' | 'heal'
-  | 'phaseBlue' | 'phaseRed' | 'talk';
-export const SFX_NAMES: Sfx[] = ['cursor', 'select', 'decide', 'cancel', 'button', 'move', 'hit', 'crit', 'miss', 'kill', 'heal', 'phaseBlue', 'phaseRed', 'talk'];
+  | 'phaseBlue' | 'phaseRed' | 'talk'
+  // 会話の演出（src/ui/emote.ts の EMOTE_SOUNDS）。台詞の邪魔をしないよう、短く小さめ。
+  | 'emoSurprise' | 'emoQuestion' | 'emoAnger' | 'emoDown' | 'emoHeart' | 'emoSparkle' | 'emoIdea' | 'emoSweat' | 'emoTumble'
+  | 'emoImpact' | 'emoDread' | 'fxDoor' | 'fxSteps' | 'fxDraw' | 'fxBell' | 'fxWind';
+export const SFX_NAMES: Sfx[] = ['cursor', 'select', 'decide', 'cancel', 'button', 'move', 'hit', 'crit', 'miss', 'kill', 'heal', 'phaseBlue', 'phaseRed', 'talk',
+  'emoSurprise', 'emoQuestion', 'emoAnger', 'emoDown', 'emoHeart', 'emoSparkle', 'emoIdea', 'emoSweat', 'emoTumble',
+  'emoImpact', 'emoDread', 'fxDoor', 'fxSteps', 'fxDraw', 'fxBell', 'fxWind'];
 
 const g = (ac: BaseAudioContext, v = 0) => { const n = ac.createGain(); n.gain.value = v; return n; };
 /** A sine/triangle blip with a smooth envelope. */
@@ -67,5 +72,48 @@ export function playSfx(ac: BaseAudioContext, out: AudioNode, rev: AudioNode, na
     case 'phaseRed':
       playNote(ac, bus, 'horn', t, 0.18, 57, 0.8); playNote(ac, bus, 'horn', t + 0.16, 0.42, 53, 0.9);
       playNote(ac, bus, 'horn', t + 0.16, 0.42, 56, 0.6); playDrum(ac, bus, 'timp', t + 0.16, 0.3, 41, 0.7); break;
+    // ---- 会話の演出 ----
+    case 'emoSurprise': // 「！」：短い上昇2つ
+      blip(ac, bus, t, 660, 0.07, 0.07, 'triangle', 990); blip(ac, bus, t + 0.07, 990, 0.09, 0.07, 'triangle', 1480); break;
+    case 'emoQuestion': // 「？」：下がって上がる
+      blip(ac, bus, t, 620, 0.08, 0.06, 'sine', 520); blip(ac, bus, t + 0.1, 560, 0.14, 0.06, 'sine', 880); break;
+    case 'emoAnger': // 低い衝撃：太鼓と低いうなり
+      playDrum(ac, bus, 'taiko', t, 0.2, 0, 0.75);
+      blip(ac, bus, t, 140, 0.18, 0.12, 'triangle', 90); noise(ac, bus, t, 0.16, 0.12, 'lowpass', 900, 200, 0.8); break;
+    case 'emoDown': // がっくり：ゆっくり下がる2音
+      blip(ac, bus, t, 392, 0.22, 0.06, 'triangle', 330); blip(ac, bus, t + 0.24, 330, 0.42, 0.06, 'triangle', 220); break;
+    case 'emoHeart': // ときめき：鼓動2つ＋きらきら
+      playDrum(ac, bus, 'heart', t, 0.12, 0, 0.7); playDrum(ac, bus, 'heart', t + 0.17, 0.12, 0, 0.55);
+      [84, 88, 91].forEach((m, i) => playNote(ac, bus, 'celesta', t + 0.3 + i * 0.06, 0.25, m, 0.5)); break;
+    case 'emoSparkle': // きらっ
+      [86, 91, 96].forEach((m, i) => playNote(ac, bus, 'glock', t + i * 0.045, 0.22, m, 0.45)); break;
+    case 'emoIdea': // ひらめき：鈴が上がって鳴る
+      playNote(ac, bus, 'celesta', t, 0.12, 79, 0.55); playNote(ac, bus, 'glock', t + 0.08, 0.5, 91, 0.6);
+      playNote(ac, bus, 'glock', t + 0.08, 0.5, 86, 0.35); break;
+    case 'emoSweat': // 焦り：ぽた、ぽた、ぽた
+      [0, 0.11, 0.2].forEach((d, i) => blip(ac, bus, t + d, 1300 - i * 120, 0.04, 0.045, 'sine', 700 - i * 60)); break;
+    case 'emoTumble': // ずっこけ：すべり下りて、どてっ
+      blip(ac, bus, t, 900, 0.32, 0.06, 'sine', 180);
+      playDrum(ac, bus, 'kick', t + 0.34, 0.1, 0, 0.7); noise(ac, bus, t + 0.34, 0.14, 0.12, 'lowpass', 1400, 300, 0.8); break;
+    case 'emoImpact': // 衝撃：どん
+      playDrum(ac, bus, 'kick', t, 0.1, 0, 0.9); playDrum(ac, bus, 'timp', t, 0.4, 38, 0.6);
+      noise(ac, bus, t, 0.3, 0.16, 'lowpass', 2000, 150, 0.8); break;
+    case 'emoDread': // 重圧：低く長いうなり＋ティンパニ（オルステッドの登場など）
+      playDrum(ac, bus, 'timp', t, 0.6, 36, 0.8);
+      blip(ac, bus, t, 73, 1.1, 0.16, 'triangle', 55); blip(ac, bus, t + 0.05, 104, 1.0, 0.06, 'sine', 98);
+      noise(ac, bus, t, 1.2, 0.07, 'lowpass', 400, 90, 0.7); break;
+    case 'fxDoor': // 扉：きしみ＋閉まる音
+      noise(ac, bus, t, 0.35, 0.06, 'bandpass', 700, 1100, 9);
+      playDrum(ac, bus, 'kick', t + 0.36, 0.1, 0, 0.5); noise(ac, bus, t + 0.36, 0.1, 0.1, 'lowpass', 1200, 300, 0.8); break;
+    case 'fxSteps': // 足音：3歩
+      [0, 0.22, 0.44].forEach((d, i) => noise(ac, bus, t + d, 0.07, 0.11 - i * 0.015, 'bandpass', 480, 260, 1.4)); break;
+    case 'fxDraw': // 抜刀：しゃっ＋響き
+      noise(ac, bus, t, 0.26, 0.09, 'bandpass', 1800, 5200, 2.5);
+      playNote(ac, bus, 'glock', t + 0.22, 0.6, 93, 0.25); playNote(ac, bus, 'glock', t + 0.22, 0.6, 98, 0.15); break;
+    case 'fxBell': // 鐘：低めの鐘が1つ
+      playNote(ac, bus, 'glock', t, 1.4, 67, 0.55); playNote(ac, bus, 'glock', t, 1.4, 79, 0.3);
+      playNote(ac, bus, 'celesta', t, 1.2, 86, 0.18); playDrum(ac, bus, 'timp', t, 0.5, 43, 0.25); break;
+    case 'fxWind': // 風：ふくらんで消える
+      noise(ac, bus, t, 1.3, 0.08, 'bandpass', 380, 900, 1.2); noise(ac, bus, t + 0.25, 1.1, 0.05, 'bandpass', 700, 420, 2); break;
   }
 }

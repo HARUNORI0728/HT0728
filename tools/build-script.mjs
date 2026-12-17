@@ -14,6 +14,11 @@
 //                                           食卓・<名前>, 贈り物・<名前>・好き「<品>」 / 贈り物・<名前>・ふつう (design/script-camp.md).
 //   話者｜表情｜本文                      → one line. 表情 = normal/smile/angry/sad/dere, or - (no portrait: art: false).
 //                                           （地の文） = narration (who: '').
+//   話者｜表情｜本文｜演出                → the same line with staging (line.fx): names joined by ・ (or 、), at most one
+//                                           of each kind — 立ち絵の動き（跳ねる 震える うなずく 沈む のけぞる 寄る 引く 揺れる）,
+//                                           効果音（驚き はてな 怒り 落胆 ときめき きらっ ひらめき 焦り ずっこけ 衝撃 重圧 扉 足音
+//                                           抜刀 鐘 風）, 画面（画面揺れ 閃光 暗転）. The names are read from src/ui/emote.ts;
+//                                           an unknown name fails the build. Example: エリス｜angry｜何してるのよ！｜震える・怒り
 //   BGM：<曲名>                           → music. Right under the heading: the scene's track (scene.bgm).
 //                                           Between lines: change the track at that point (a cue line { bgm }).
 //                                           曲名 = a file name from design/asset-orders.md §1, なし (silence) or
@@ -24,7 +29,7 @@
 //   選択：A｜B                            → the player's choice (告白). `#### ▼A` / `#### ▼B` below it start each branch.
 // The text is copied exactly as written (only the line break is dropped).
 // The support documents (script-supports-*.md) may be unfinished: a broken scene there is skipped with a warning
-// instead of failing the build. Missing files are simply not read.
+// instead of failing the build (a wrong 演出 name fails everywhere). Missing files are simply not read.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 
 const SRC_DIR = 'design', OUT = 'src/script/scenes.ts';
@@ -44,6 +49,16 @@ const NAME_IDS = {};
   const cast = data.slice(data.indexOf('export const CAST'), data.indexOf('};', data.indexOf('export const CAST')));
   for (const m of cast.matchAll(/(\w+): \{ name: '([^']+)'/g)) NAME_IDS[m[2]] = m[1];
 }
+// 演出の名前（src/ui/emote.ts の EMOTE_MOTIONS / EMOTE_SOUNDS / EMOTE_SCREENS）→ { 欄, 値 }。
+const FX_WORDS = {};
+{
+  const src = readFileSync('src/ui/emote.ts', 'utf8');
+  for (const [table, key] of [['EMOTE_MOTIONS', 'mo'], ['EMOTE_SOUNDS', 'se'], ['EMOTE_SCREENS', 'sc']]) {
+    const at = src.indexOf(`export const ${table}`), body = src.slice(at, src.indexOf('} as const', at));
+    for (const m of body.matchAll(/'([^']+)': '(\w+)'/g)) FX_WORDS[m[1]] = { key, value: m[2] };
+  }
+}
+const FX_KIND = { mo: '動き', se: '効果音', sc: '画面' };
 const pairKey = (a, b) => (a < b ? a + '+' + b : b + '+' + a);
 
 const files = readdirSync(SRC_DIR).filter(f => /^script-.*\.md$/.test(f)).sort();
@@ -194,13 +209,27 @@ for (const file of files) {
     if (!raw.includes('｜')) return;
     const a = raw.indexOf('｜'), b = raw.indexOf('｜', a + 1);
     if (b < 0) { fail(at, '「話者｜表情｜本文」の形になっていません'); return; }
-    const who = raw.slice(0, a).trim(), face = raw.slice(a + 1, b).trim(), text = raw.slice(b + 1);
+    const c = raw.indexOf('｜', b + 1);
+    const who = raw.slice(0, a).trim(), face = raw.slice(a + 1, b).trim(), text = c < 0 ? raw.slice(b + 1) : raw.slice(b + 1, c);
+    let fx;
+    if (c >= 0) {
+      fx = {};
+      for (const w of raw.slice(c + 1).split(/[・、,，]/).map(t => t.trim()).filter(Boolean)) {
+        const d = FX_WORDS[w];
+        if (!d) { errors.push(`${at}: 演出「${w}」は使えません（${Object.keys(FX_WORDS).join(' ')}）`); return; }
+        if (fx[d.key]) { errors.push(`${at}: 演出の${FX_KIND[d.key]}が2つあります（${w}）。1行に動き・効果音・画面を1つずつまで`); return; }
+        fx[d.key] = d.value;
+      }
+      if (!Object.keys(fx).length) { errors.push(`${at}: 4つ目の欄（演出）が空です`); return; }
+      if (fx.mo && face === '-') { errors.push(`${at}: 立ち絵のない行（表情 -）に動き「${raw.slice(c + 1).trim()}」は付けられません`); return; }
+    }
     if (!who) { fail(at, '話者がありません'); return; }
     if (face !== '-' && !FACES.has(face)) { fail(at, `表情「${face}」は使えません（normal/smile/angry/sad/dere/-）`); return; }
     if (!text.trim()) { fail(at, '本文がありません'); return; }
     const line = { who: who === '（地の文）' ? '' : who, text };
     if (face !== '-') line.face = face;
     else if (line.who) line.art = false; // 立ち絵を出さない
+    if (fx) line.fx = fx;
     target().push(line);
   });
 }
@@ -283,4 +312,4 @@ try { old = readFileSync(OUT, 'utf8'); } catch { /* first run */ }
 if (old !== out) writeFileSync(OUT, out);
 const all = [...scenes, ...okSupports, ...okWives, ...okDates, ...barks, ...dailies, ...bits];
 const allLines = s => [...s.lines, ...(s.choice?.branches.flat() ?? [])];
-console.log(`build-script: ${scenes.length} scenes, ${okSupports.length} support talks, ${okWives.length} wife talks, ${okDates.length} date talks, ${dailies.length} camp talks, ${bits.length} camp bits, ${barks.length} battle lines, ${all.reduce((n, s) => n + allLines(s).filter(l => l.text).length, 0)} lines, ${all.reduce((n, s) => n + (s.bg && s.bg !== 'none' ? 1 : 0) + allLines(s).filter(l => l.bg && l.bg !== 'none').length, 0)} backgrounds, ${all.reduce((n, s) => n + allLines(s).filter(l => l.cg).length, 0)} event pictures → ${OUT}${old === out ? ' (unchanged)' : ''}`);
+console.log(`build-script: ${scenes.length} scenes, ${okSupports.length} support talks, ${okWives.length} wife talks, ${okDates.length} date talks, ${dailies.length} camp talks, ${bits.length} camp bits, ${barks.length} battle lines, ${all.reduce((n, s) => n + allLines(s).filter(l => l.text).length, 0)} lines, ${all.reduce((n, s) => n + (s.bg && s.bg !== 'none' ? 1 : 0) + allLines(s).filter(l => l.bg && l.bg !== 'none').length, 0)} backgrounds, ${all.reduce((n, s) => n + allLines(s).filter(l => l.cg).length, 0)} event pictures, ${all.reduce((n, s) => n + allLines(s).filter(l => l.fx).length, 0)} staged lines → ${OUT}${old === out ? ' (unchanged)' : ''}`);

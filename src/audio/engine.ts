@@ -121,6 +121,8 @@ export class Engine {
   onPlay: (name: string) => void = () => {};
   /** Every change of `current` and every jingle, in order (for tests). */
   readonly log: { kind: 'bgm' | 'jingle'; name: string | null; t: number }[] = [];
+  /** Sound effects actually synthesized, newest last (for tests; at most 200). */
+  readonly sfxLog: Sfx[] = [];
   private stack: (string | null)[] = [];
   private ac: AudioContext | null = null;
   private mix: Mix | null = null;
@@ -311,6 +313,7 @@ export class Engine {
     const now = this.ac.currentTime, last = this.lastSfx.get(name) ?? -1;
     if (now - last < 0.035) return; // the same sound twice in one frame
     this.lastSfx.set(name, now);
+    this.sfxLog.push(name); if (this.sfxLog.length > 200) this.sfxLog.shift();
     playSfx(this.ac, this.mix.sfx, this.mix.reverb, name, now + 0.005);
   }
 

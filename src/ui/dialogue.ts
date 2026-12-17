@@ -7,6 +7,7 @@ import { artSettled, bgUrl, eventUrl, fallbackGradient, idForName, portraitFaile
 import { linesArt } from '../render/prefetch';
 import { audio } from '../audio/engine';
 import { createDialogueLog } from './dialogue-log';
+import { clearMotion, emote } from './emote';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const fast = () => !!(window as any).__fast;
@@ -85,7 +86,8 @@ export function play(lines: Line[], opts: PlayOpts = {}): Promise<number> {
     const all = [...lines, ...(opts.choice?.branches.flat() ?? [])];
     if (!mono) for (const l of all) preloadPortrait(idForName(l.who), l.face ?? 'normal');
     for (const l of all) { if (l.bg) preloadWide(bgUrl(l.bg)); if (l.cg) preloadWide(eventUrl(l.cg)); }
-    for (const s of ['left', 'right'] as Side[]) { const e = slot(s); e.className = `dlgSlot ${s} empty`; e.querySelector('img')!.removeAttribute('src'); }
+    for (const s of ['left', 'right'] as Side[]) { const e = slot(s), img = e.querySelector('img')!; e.className = `dlgSlot ${s} empty`; img.removeAttribute('src'); img.className = ''; }
+    d.classList.remove('sc-quake'); $('dlgFx').className = '';
     setBg(mono ? undefined : opts.bg); setCg(null);
     pick.hidden = true; pick.innerHTML = '';
     let i = 0;
@@ -137,6 +139,8 @@ export function play(lines: Line[], opts: PlayOpts = {}): Promise<number> {
       const n = i, l = seq[i++], id = mono ? null : idForName(l.who);
       const f: Face = l.face && !portraitFailed(id, l.face) ? l.face : 'normal'; // a missing expression falls back to normal
       let side: Side | null = null;
+      for (const s of ['left', 'right'] as Side[]) clearMotion(slot(s).querySelector('img')!);
+      const prev = stands.left?.id === id ? stands.left : stands.right?.id === id ? stands.right : null;
       if (id && l.art !== false && portraitUrl(id, f) && !portraitFailed(id, f)) { // face "-" in the screenplay: never a portrait
         side = l.pos ?? (stands.left?.id === id ? 'left' : stands.right?.id === id ? 'right' : null);
         if (!side) {
@@ -148,6 +152,9 @@ export function play(lines: Line[], opts: PlayOpts = {}): Promise<number> {
         put(side, { id, face: f, last: n });
       }
       for (const s of ['left', 'right'] as Side[]) slot(s).classList.toggle('on', s === side);
+      // 演出（動き・効果音・画面）。一枚絵の間は立ち絵の動きなし。演出は待たない。
+      const still = !side || d.classList.contains('hascg');
+      emote(l.fx, l.who, still ? null : slot(side!).querySelector('img'), f, !!prev && prev.face !== f);
       const thought = !!l.who && /^（[\s\S]*）$/.test(l.text);
       box.classList.toggle('narr', !l.who);
       box.classList.toggle('thought', thought);

@@ -401,7 +401,9 @@ export interface EnemyDef {
  * ('none' = no background: the conversation sits over the map), cg = show an event picture (assets/events/<名前>) until
  * the next bg cue or the end of the scene (portraits are hidden meanwhile).
  */
-export interface Line { who: string; text: string; face?: 'normal' | 'smile' | 'angry' | 'sad' | 'dere'; pos?: 'left' | 'right'; art?: false; bgm?: string; bg?: string; cg?: string }
+/** 台詞の演出（台本の4つ目の欄。src/ui/emote.ts）：mo = 立ち絵の動き、se = 効果音、sc = 画面の演出。 */
+export interface LineFx { mo?: string; se?: string; sc?: string }
+export interface Line { who: string; text: string; face?: 'normal' | 'smile' | 'angry' | 'sad' | 'dere'; pos?: 'left' | 'right'; art?: false; bgm?: string; bg?: string; cg?: string; fx?: LineFx }
 /**
  * 話者名・ユニット名 → 立ち絵とマップ用絵の ID（assets/portraits/<ID>_<表情>.png, assets/units/<ID>.png）。
  * 仲間（CHARS / CAST の名前）は自動で引けるので、ここには名前のある敵・ゲスト・NPC を足す。

@@ -35,6 +35,7 @@ import { BLOCKING, changedTiles, drawGrid, drawGuideMarks, paintedLayer } from '
 import { audio } from './audio/engine';
 import { chooseMapTrack, engagedBoss, openingTrack, restoresMapTrack } from './audio/map-track';
 import { mountAudioUi } from './audio/ui';
+import { emoteLog, setEmoteSpeed } from './ui/emote';
 import { mountMobileMap, type MapViewport } from './ui/mobile-map';
 import { mountMinimap } from './ui/minimap';
 import { mountSaveSlots } from './ui/save-slots';
@@ -53,6 +54,7 @@ const fast = () => !!(window as any).__fast;
 const SPEED_KEY = 'fittoa-speed';
 let speedFast = false;
 try { speedFast = localStorage.getItem(SPEED_KEY) === 'fast'; } catch { /* storage unavailable */ }
+setEmoteSpeed(() => speedFast); // 会話の演出も「はやい」で速回し
 let rush = false, rushHeld = false;
 /** 動きの待ち時間の倍率（移動・打ち合い・カットイン・カメラ）。 */
 const pace = () => (fast() ? 0 : rush || rushHeld ? 0.12 : speedFast ? 0.4 : 1);
@@ -2200,6 +2202,8 @@ requestAnimationFrame(render);
   get bgm() { return audio.current; }, get bgmLog() { return audio.log; }, audioDebug: () => audio.debug(), audioSource: (n: string) => audio.source(n),
   /** Test helper: show a screenplay scene now (for screenshots). */
   playScene(id: SceneId, battleTalk = false) { return playScene(id, battleTalk); },
+  /** Test log: conversation staging shown (src/ui/emote.ts) and sound effects actually synthesized. */
+  emoteLog, get sfxLog() { return [...audio.sfxLog]; },
   /** Test helper: open the camp on a tab. */
   campTab(t: CampTab) { campTab = t; renderCamp(); },
   addToRoster(id: string, out = false) { const u = makeUnit(id); if (!u || !camp) return null; if (out) u.out = true; camp.roster.push(u); return u; },
