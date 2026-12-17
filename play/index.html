@@ -214,8 +214,10 @@
   .dlgSlot.right.empty { transform: translateX(60px); transition: none; }
   @media (max-width: 560px) {
     #dlg { --ph: min(calc(100vh - 170px), 128vw); }
-    .dlgSlot { bottom: 90px; }
-    .dlgSlot.left { left: -24vw; } .dlgSlot.right { right: -24vw; }
+    .dlgSlot { bottom: 120px; }
+    /* 縦向き：二人並ぶと重なるので、話し手を中央寄りに大きく、聞き手は外側へ */
+    .dlgSlot.left { left: -30vw; } .dlgSlot.right { right: -30vw; }
+    .dlgSlot.left.on { transform: translateX(14vw) scale(1.02); } .dlgSlot.right.on { transform: translateX(-14vw) scale(1.02); }
   }
   #dlgBox { position: relative; z-index: 2; width: 100%; max-width: 920px; min-height: 124px; display: flex; gap: 14px; align-items: flex-start;
     background: linear-gradient(rgba(30, 26, 46, .96), rgba(18, 16, 28, .98)); border: 2px solid var(--gold); border-radius: 8px; padding: 24px 20px 28px;
@@ -589,8 +591,10 @@
     #campTabs button { min-height: 38px; }
     /* 会話：立ち絵と台詞枠を低い画面に合わせる */
     #dlg { --ph: min(calc(100vh - 40px), 132vw); padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
-    .dlgSlot { bottom: 0; }
-    .dlgSlot.left { left: max(-6vw, calc(50% - 560px)); } .dlgSlot.right { right: max(-6vw, calc(50% - 560px)); }
+    /* 横向き：立ち絵は画面内に収め、台詞枠の上に顔が来るよう少し持ち上げる */
+    #dlg { --ph: min(calc(100vh - 24px), 132vw); }
+    .dlgSlot { bottom: 18vh; }
+    .dlgSlot.left { left: max(1vw, calc(50% - 560px)); } .dlgSlot.right { right: max(1vw, calc(50% - 560px)); }
     #dlgBox { min-height: 0; padding: 18px 16px 20px; max-width: min(760px, 100%); }
     #dlgFace { width: 56px; height: 56px; }
     #dlgText { font-size: 15px; line-height: 1.7; }
