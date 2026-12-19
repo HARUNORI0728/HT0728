@@ -31,6 +31,7 @@ export const ch03: Chapter = { title: '第3章　師との再会', map: [...], p
 | `bgm` | 曲の上書き `{ blue?, red?, boss? }`。省略時：自軍＝map_dawn（1〜3章）/ map_resolve（4〜7章）/ map_final（8〜10章）、敵軍＝map_enemy、ボス交戦中＝boss |
 | `ending` | `true` で最終章：終幕のあとエピローグ→後日談→スタッフ表示→タイトル（10章で付ける） |
 | `visits` | 宝箱・訪問マス（M13。下） |
+| `devices` / `fog` | 章の仕掛け（橋を落とす・篝火・狼煙）と霧（M15・M16。下） |
 
 ## 地形の記号（data.ts `TERRAIN`）
 
@@ -117,6 +118,34 @@ terrainChanges: [{ stage: 1, tiles: [[11, 7], [12, 7], [13, 7]], to: 'R' }], // 
 `terrainChanges: [{ turn: 7, tiles: [...], to: 'U' }]`（7ターン目の自軍フェイズ開始時）または `{ stage: 1, ... }`（段の切り替え時）。
 ユニットが乗っているマスは空いたフェイズの頭に変わる（8章の崩落）。
 
+## 章の仕掛け（devices。M15）・霧（fog。M16）
+
+```ts
+devices: [
+  { id: 'bridge', kind: 'switch', label: '橋板を外す', at: [[8, 4]], stage: 0, tiles: [[9, 4]], to: 'W' }, // 橋を落とす・門を閉じる
+  { id: 'fire', kind: 'ward', label: '篝火を焚く', at: [[1, 13]], center: [3, 12], radius: 3 },           // 以後、敵の移動コスト +1
+  { id: 'lamp', kind: 'beacon', label: '捜索団の灯を掲げる', at: [[7, 7]], center: [12, 7], radius: 4, dmg: 5 }, // 次の自軍フェイズに援護の矢
+],
+fog: { range: 4 }, // 味方から4マスより先の敵は見えない（stage: n でその段だけ）
+```
+
+- 味方が `at` のマスで「仕掛け：label」を選ぶ（行動終了）。章ごとに一度（`State.flags` の `dev:<id>`）。`stage` はその段だけ、`by: 'cliff'` はその仲間だけ。`talk` で使った直後の会話も出せる。
+- switch は `tiles` に誰かいると使えない。ward の範囲は薄い緑で描く。beacon は倒さない（HP は1で止まる）。使うマスには「仕」の印が出る。
+- 霧は表示だけ（描かない・調べられない・危険範囲に入れない）。敵の動きは変わらない。
+- 説明の台詞は開幕か1ターン目の会話に1〜2行。ボット（npm run playthrough）は使わないので、使わなくてもクリアできる強さに。
+
+## ボスの段階変化（EnemyDef.phase）
+
+```ts
+{ ...ボス, phase: { call: [{ cls: 'mercenary', lv: 4, x: -1, y: 1, wps: ['ironSword'], ai: 'charge' }] } } // x, y はボスからのずれ
+phase: { ai: 'charge' }            // 砦を出て攻めてくる（goal も可）
+phase: { rage: 2 }                 // 以後の与ダメージ +2
+phase: { blast: { r: 2, dmg: 4 } } // 半径 r の味方に dmg（HP は1で止まる）
+phase: { at: 0.75, rage: 2 }       // 撤退が HP 半分のボスは at を 0.75 に
+```
+
+HP が `at`（省略時 0.5）以下になった戦闘の直後に一度だけ。会話は `talks` に `{ scene: 'ch1.battle13', when: { type: 'bossHalf', boss: 'gaz' } }`（台本の見出しは「ボス（ガズ）のHPが半分を切ったとき」）。
+
 ## 宝箱・訪問マス（visits。M13）
 
 ```ts
@@ -141,6 +170,7 @@ talks: [
   { scene: 'ch3.battle4', when: { type: 'bossFight', boss: 'residue_bear' } },
   { scene: 'ch9.battle9', when: { type: 'bossFight', boss: 'gall', unit: 'eris' } }, // 専用版（汎用版より優先）
   { scene: 'ch3.battle6', when: { type: 'bossDefeat', boss: 'residue_bear' } },     // 撤退・捕縛でも
+  { scene: 'ch3.battle11', when: { type: 'bossHalf', boss: 'residue_bear' } },      // 段階変化（EnemyDef.phase）
   { scene: 'ch2.battle4', when: { type: 'firstHeal', unit: 'lotta' } },
   { scene: 'ch9.battle4', when: { type: 'stageStart', stage: 1 } },
   { scene: 'ch3.battle7', when: { type: 'turn', turn: 4, phase: 'blue' }, needs: ['eris'] }, // エリスがいなければ場面ごと飛ばす

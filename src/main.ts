@@ -455,10 +455,11 @@ function render(now = performance.now()) {
         ctx.restore();
       }
       for (const { v, open } of shownVisits(S)) drawVisit(ctx, v.kind, v.x, v.y, open, sec); // 宝箱・檻（M13）
-      for (const k of wardTiles(S) ?? []) tile(k, 'heal', 0.22); // 篝火・結界の届く範囲（M15）
+      for (const k of wardTiles(S) ?? []) tile(k, 'heal', 0.45); // 篝火・結界の届く範囲（M15）
       for (const d of chapterDef(S.chapter).devices ?? []) for (const [x, y] of d.at) if (devicesAt(S, x, y).includes(d)) { // 仕掛けを使うマス
-        ctx.save(); ctx.translate((x + 0.5) * T, (y + 0.5) * T); ctx.globalAlpha = slow;
-        ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, T * 0.36, 0, Math.PI * 2); ctx.stroke();
+        ctx.save(); ctx.translate((x + 0.5) * T, (y + 0.5) * T); ctx.globalAlpha = 0.6 + slow * 0.4;
+        ctx.fillStyle = 'rgba(30, 20, 8, 0.55)'; ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, 0, T * 0.36, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#ffd27a'; ctx.font = `bold ${Math.round(T * 0.34)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('仕', 0, 1);
         ctx.restore();
       }
@@ -1416,7 +1417,8 @@ async function endTurn() {
   const waves: number[] = [];
   const rf = spawnReinforcements(S, waves);
   if (rf.length) {
-    await follow(rf.slice(0, 1)); for (const u of rf) float(u, '増援', '#ff9a8f'); await banner('敵の増援が現れた！');
+    const rfSeen = rf.filter(u => visibleTo(S, u)); // 霧の中に出た増援は、場所を見せない
+    if (rfSeen.length) await follow(rfSeen.slice(0, 1)); for (const u of rfSeen) float(u, '増援', '#ff9a8f'); await banner(rfSeen.length ? '敵の増援が現れた！' : '闇の奥で、何かが動いた……');
     await runTalks(dueTalks(S, w => w.type === 'reinforce' && (w.stage ?? 0) === stageOf(S) && [w.wave].flat().some(n => waves.includes(n))));
   }
   for (const e of actors) {
