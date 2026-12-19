@@ -55,7 +55,7 @@ export const ch07: Chapter = {
       // 頭目は打たれ強いが鈍い（ルーデウスを一度の戦闘で倒しきらない程度に力と速さを抑える）
       st: { hp: 60, str: 13, mag: 0, skl: 12, spd: 9, lck: 5, def: 13, res: 9 }, boss: '密猟団の頭目バラク', defeat: 'captured',
       // 段階変化：HP が半分を切ると、指笛で猟犬を2頭呼ぶ（戦闘中⑯）。
-      aiFrom: { turn: 7, ai: 'target', goal: DOCK }, phase: { call: [hound(9, 1, 0, 'charge'), hound(9, 0, 1, 'charge')] } },
+      aiFrom: { turn: 7, ai: 'target', goal: DOCK }, phase: { call: [hound(7, 1, 0, 'charge'), hound(7, 0, 1, 'charge')] } },
   ],
   reinforce: [
     { turn: 4, units: [hound(11, 8, 14, 'charge'), hound(11, 9, 14, 'charge'), hound(11, 10, 14, 'charge')] },

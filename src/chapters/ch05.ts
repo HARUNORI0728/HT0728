@@ -50,7 +50,7 @@ export const ch05: Chapter = {
     // 森の主：前半は泉のほとりの塚から動かない。10Tから泉を離れ、届く相手に角を向ける（戦闘中⑪）。
     // 段階変化：HP が半分を切ると、遠吠えで森の狼を2頭呼ぶ（戦闘中⑫）。
     { cls: 'bear', lv: 12, x: 17, y: 4, wps: ['bearClaw'], ai: 'guard', boss: '森の主', aiFrom: { turn: 10, ai: 'hold' },
-      phase: { call: [wolf(7, -1, 1, 'charge'), wolf(7, 1, 1, 'charge')] } },
+      phase: { call: [wolf(5, -1, 1, 'charge'), wolf(5, 1, 1, 'charge')] } },
   ],
   // 前半の増援：3T 結晶から各1体（戦闘中②）、2T 南の森から野営地へ血の匂いを追う狼（戦闘中⑨）、4T 西の川べりから怪鳥。
   // 天幕を狙う（target）獣は、天幕が塞がっているとその場で待つので、数ターン後に charge へ切り替える。
