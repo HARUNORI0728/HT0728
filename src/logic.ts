@@ -1,6 +1,6 @@
 // Pure game rules: movement, combat math, level-ups, enemy AI. No DOM access here.
 import {
-  CAST, CHARS, LATE_JOINERS, chapterDef, CLASSES, ENEMY_BASE, FANG_BASE, FANG_MAX, MAGIC, PROMOS, RANKS, RANK_PTS, STAT_KEYS, SUPPORTS, SUPPORT_BONUS, SUPPORT_CAP, SUPPORT_GAIN, SUPPORT_RANGE,
+  ACCESSORIES, CAST, CHARS, LATE_JOINERS, chapterDef, CLASSES, ENEMY_BASE, FANG_BASE, FANG_MAX, MAGIC, PROMOS, RANKS, RANK_PTS, STAT_KEYS, SUPPORTS, SUPPORT_BONUS, SUPPORT_CAP, SUPPORT_GAIN, SUPPORT_RANGE,
   SKILLS, SKILL_LIMIT, S_LIMIT, S_LIMIT_DEFAULT, TERRAIN, TRIANGLE, WEAPONS, ZOC_COST, moveCost,
   type AllyDef, type ArtId, type BossPhase, type DeviceDef, type Chapter, type EnemyAI, type EnemyDef, type LoseCond, type Objective, type Reinforce, type Tile, type WinCond, type PromoReq, type Stats, type SupportBonus, type SupportPair, type SupportRank, type TalkEvent, type TalkWhen, type Team, type TerrainChange, type VisitDef, type Weapon,
 } from './data';
@@ -40,6 +40,10 @@ export interface Unit {
   mv?: number;
   /** ボスの段階変化（EnemyDef.phase）と、そのあとの与ダメージの上乗せ（BossPhase.rage）。 */
   phase?: BossPhase; rage?: number;
+  /** 装飾（data.ts ACCESSORIES の id。仲間の章の報酬）。セーブにそのまま残る。 */
+  acc?: string;
+  /** 二人の技「王命」の強化：このターン（State.turn）のあいだ威力+2・命中+15。 */
+  duoBuff?: number;
 }
 /**
  * Bond progress per pair (key = pairKey). rank: 0 = none, 1 = C … 4 = S.
@@ -183,7 +187,7 @@ export function newChapter(index: number, roster?: Unit[], bonds?: Bonds, diffic
   const units: Unit[] = [], used = new Set<string>();
   const deploy = (base: Unit, x: number, y: number, guest = false) => {
     used.add(base.id);
-    units.push({ ...base, uid: uid++, x, y, hp: base.st.hp, done: false, potions: potionsAtStart(base), eq: 0, left: false, guest: guest || undefined, xp0: totalXp(base) });
+    units.push({ ...base, uid: uid++, x, y, hp: base.st.hp, done: false, potions: potionsAtStart(base), eq: 0, left: false, guest: guest || undefined, xp0: totalXp(base), duoBuff: undefined });
   };
   for (const p of ch.players) {
     const kept = pool.find(r => r.id === p.id);
@@ -349,7 +353,7 @@ const hasType = (u: Unit, t: string) => (CLASSES[u.cls].wtypes as string[]).incl
  * Fang classes always fight with the built-in 'fang' (they hold no weapons).
  */
 export const usable = (u: Unit): string[] => {
-  const own = u.wps.filter(w => WEAPONS[w] && WEAPONS[w].type !== 'staff' && hasType(u, WEAPONS[w].type));
+  const own = u.wps.filter(w => WEAPONS[w] && WEAPONS[w].type !== 'staff' && hasType(u, WEAPONS[w].type) && (!WEAPONS[w].only || WEAPONS[w].only === u.id));
   // Beast-kin with no fang weapon of their own fight with the shared 牙爪; monsters carry their own fangs.
   return hasType(u, 'fang') && !own.some(w => WEAPONS[w].type === 'fang') ? ['fang', ...own] : own;
 };
@@ -442,6 +446,11 @@ function side(s: State, att: Unit, w: Weapon, def: Unit, dw: Weapon | null, init
   if (magic && A.includes('muei')) spdB += 2;
   if (royalNear(s, att)) hitB += 5;
   if (att.rage) dmgB += att.rage; // ボスの段階変化（BossPhase.rage）
+  // 装飾（仲間の章の報酬）と二人の技「王命」の強化
+  const accA = att.acc ? ACCESSORIES[att.acc] : undefined, accD = def.acc ? ACCESSORIES[def.acc] : undefined;
+  if (accA) { hitB += accA.hit ?? 0; critB += accA.crit ?? 0; dmgB += accA.dmg ?? 0; }
+  if (accD?.avo) avoB += accD.avo;
+  if (att.duoBuff === s.turn) { dmgB += DUO_BUFF.dmg; hitB += DUO_BUFF.hit; }
   if (alive(s, def.team).some(e => { const p = e.uid === def.uid ? def : e; return dist(p, att) === 1 && hasSkill(p, 'kingAura'); })) hitB -= 10;
   // 上級職の職業スキル（systems.md §4「上級職の職業スキル」）
   if (magic && A.includes('arcaneFocus') && on('arcaneFocus')) hitB += 10;
@@ -1367,4 +1376,114 @@ export function promote(u: Unit, to: string): PromoResult | null {
   if (c.gift && u.wps.length < WEAPON_SLOTS && !u.wps.some(w => WEAPONS[w].type === WEAPONS[c.gift!].type)) { u.wps.push(c.gift); gift = c.gift; }
   if (!usable(u).includes(u.wps[u.eq])) u.eq = Math.max(0, u.wps.findIndex(w => usable(u).includes(w)));
   return { gains, gift, oldLv };
+}
+
+// ---------- 結婚相手との「かばう」と二人の技（design/systems.md の追補。ヘルプ ui/help.ts） ----------
+/**
+ * かばう：ルーデウスと結婚相手（支援 S）が隣り合っているとき、敵の攻撃がどちらかに致命傷（予測の威力×回数が残りHP以上）
+ * になりそうなら、もう一方が自動で前に出て（マスを入れ替えて）代わりに受ける。かばう側がその攻撃で倒れそうなときは出ない。
+ * 各章1回ずつ（かばう人ごと。State.flags `cover:<id>`）。自軍から仕掛けた戦闘・ボットのシミュレーション（fight だけ）では起きない。
+ */
+export const COVER_NAME = 'かばう';
+export const coverFlag = (id: string) => `cover:${id}`;
+const maxHit = (f: Forecast) => f.a.dmg * (f.a.double ? 2 : 1);
+export function coverFor(s: State, att: Unit, wid: string, def: Unit): Unit | null {
+  if (att.team === 'blue' || def.team !== 'blue' || !s.bonds || !WEAPONS[wid]) return null;
+  const wed = marriedTo(s.bonds);
+  if (!wed.length) return null;
+  const pool = def.id === 'rudeus' ? alive(s, 'blue').filter(u => wed.includes(u.id)) : wed.includes(def.id) ? alive(s, 'blue').filter(u => u.id === 'rudeus') : [];
+  if (!pool.length || maxHit(forecast(s, att, wid, def)) < def.hp) return null;
+  for (const g of pool) {
+    if (g.out || g.guest || dist(g, def) !== 1 || s.flags[coverFlag(g.id)]) continue;
+    if (maxHit(forecast(s, att, wid, { ...g, x: def.x, y: def.y })) >= g.hp) continue;
+    return g;
+  }
+  return null;
+}
+/** かばう：二人のマスを入れ替えて、使った印を付ける。代わりに受ける人を返す。 */
+export function applyCover(s: State, def: Unit, guard: Unit): Unit {
+  const { x, y } = def;
+  def.x = guard.x; def.y = guard.y; guard.x = x; guard.y = y;
+  s.flags[coverFlag(guard.id)] = true;
+  return guard;
+}
+
+/**
+ * 二人の技：ルーデウスと結婚相手が隣り合い、どちらもまだ行動していないとき、行動メニューから一度だけ使える（各章・相手ごとに1回。
+ * State.flags `duo:<相手の id>`）。使った人もその相手も行動済みになる。射程・範囲は使う人の位置から数える。
+ * strike = 必中の一撃（反撃なし）。area = 必中の一撃と、その隣の敵へ6割。heal = まわりの味方を回復。buff = まわりの味方がこのターン威力+2・命中+15。
+ * 威力 = （ルーデウスの魔力＋相手の力か魔力の高いほう）×0.8 ＋ power − 守り（magic は魔防、ほかは守備と魔防の平均）− 地形の守備。
+ * ボスには最大HPの4割まで（一撃で倒せない）。撃破不可・撤退する敵の扱いは通常の攻撃と同じ。
+ */
+export type DuoKind = 'strike' | 'area' | 'heal' | 'buff';
+export interface DuoDef { name: string; kind: DuoKind; rng: [number, number]; power: number; magic?: boolean; slow?: number; desc: string }
+export const DUO_BUFF = { dmg: 2, hit: 15 } as const;
+export const DUO_BOSS_CAP = 0.4;
+export const DUOS: Record<string, DuoDef> = {
+  sylphiette: { name: '風土の陣', kind: 'heal', rng: [0, 2], power: 12, desc: '使う人から2マス以内の味方（二人を含む）のHPを12回復する' },
+  eris: { name: '赤い嵐', kind: 'strike', rng: [1, 1], power: 8, desc: '隣の敵1体に、必中・反撃なしの大技' },
+  roxy: { name: '双つ水流', kind: 'area', rng: [1, 3], power: 3, magic: true, desc: '3マス以内の敵1体に必中の水流。その敵の隣の敵にも6割の威力' },
+  ariel: { name: '王命', kind: 'buff', rng: [0, 3], power: 0, desc: `使う人から3マス以内の味方（二人を含む）が、このターンのあいだ威力+${DUO_BUFF.dmg}・命中+${DUO_BUFF.hit}` },
+  sara: { name: '狙撃の合図', kind: 'strike', rng: [2, 4], power: 6, desc: '2〜4マス先の敵1体に、必中・反撃なしの一矢' },
+  linia: { name: '挟み撃ち', kind: 'strike', rng: [1, 1], power: 7, desc: '隣の敵1体を二人で挟んで、必中・反撃なしの一撃' },
+  pursena: { name: '牙と魔術', kind: 'strike', rng: [1, 1], power: 5, slow: 2, desc: '隣の敵1体に必中・反撃なしの一撃。当たった敵は次の敵軍フェイズの移動力-2' },
+};
+export const duoFlag = (id: string) => `duo:${id}`;
+export interface DuoOption { def: DuoDef; rudeus: Unit; partner: Unit; spouse: string }
+/** `u`（ルーデウスか結婚相手）がいま使える二人の技。 */
+export function duoOptions(s: State, u: Unit): DuoOption[] {
+  if (u.team !== 'blue' || !s.bonds) return [];
+  const wed = marriedTo(s.bonds), out: DuoOption[] = [];
+  const mates = u.id === 'rudeus' ? alive(s, 'blue').filter(o => wed.includes(o.id)) : wed.includes(u.id) ? alive(s, 'blue').filter(o => o.id === 'rudeus') : [];
+  for (const m of mates) {
+    const spouse = u.id === 'rudeus' ? m.id : u.id, def = DUOS[spouse];
+    if (!def || m.done || m.out || dist(m, u) !== 1 || s.flags[duoFlag(spouse)]) continue;
+    out.push({ def, rudeus: u.id === 'rudeus' ? u : m, partner: u.id === 'rudeus' ? m : u, spouse });
+  }
+  return out;
+}
+/** 二人の技の対象：strike / area = 射程内の見える敵、heal = 範囲内の傷ついた味方、buff = 範囲内の味方。 */
+export function duoTargets(s: State, o: DuoOption, from: Unit): Unit[] {
+  const [lo, hi] = o.def.rng, inR = (t: Unit) => { const d = dist(from, t); return d >= lo && d <= hi; };
+  if (o.def.kind === 'strike' || o.def.kind === 'area') return alive(s, 'red').filter(t => inR(t) && !t.retreated && visibleTo(s, t));
+  const allies = alive(s, 'blue').filter(t => inR(t) || t === o.rudeus || t === o.partner);
+  return o.def.kind === 'heal' ? allies.filter(t => t.hp < t.st.hp) : allies;
+}
+/** 二人の技の威力（対象1体ぶん。share = 範囲の巻き込みは 0.6）。 */
+export function duoDamage(s: State, o: DuoOption, t: Unit, share = 1): number {
+  const r = o.rudeus.st, p = o.partner.st, d = o.def;
+  const base = Math.round((r.mag + Math.max(p.str, p.mag)) * 0.8) + d.power;
+  const guard = d.magic ? t.st.res : Math.round((t.st.def + t.st.res) / 2);
+  const ter = CLASSES[t.cls].mtype === 'fly' ? 0 : terrainAt(s, t.x, t.y).def;
+  let dmg = Math.max(1, Math.round((base - guard - ter) * share));
+  if (t.boss) dmg = Math.min(dmg, Math.ceil(t.st.hp * DUO_BOSS_CAP));
+  if (t.unkillable || t.retreatAt) dmg = Math.min(dmg, t.hp - 1);
+  return Math.max(0, Math.min(dmg, t.hp));
+}
+export interface DuoHit { unit: Unit; dmg?: number; heal?: number; buff?: boolean }
+/**
+ * 二人の技を使う：効果を反映して、受けた相手と量を返す。`target` は strike / area の相手（heal / buff は省略）。
+ * 使った印を付け、二人とも行動済みにする（呼び出し側の finish とは別に partner 側も done）。
+ */
+export function useDuo(s: State, o: DuoOption, from: Unit, target?: Unit): DuoHit[] {
+  const out: DuoHit[] = [];
+  s.flags[duoFlag(o.spouse)] = true;
+  const hit = (t: Unit, share = 1) => {
+    const dmg = duoDamage(s, o, t, share);
+    t.hp -= dmg;
+    if (o.def.slow && t.hp > 0) t.slow = o.def.slow;
+    if (t.retreatAt && t.hp > 0 && t.hp <= t.st.hp * t.retreatAt) { t.retreated = true; t.left = true; }
+    out.push({ unit: t, dmg });
+  };
+  if (o.def.kind === 'strike' && target) hit(target);
+  else if (o.def.kind === 'area' && target) {
+    hit(target);
+    for (const t of alive(s, 'red')) if (t !== target && dist(t, target) === 1 && !t.retreated) hit(t, 0.6);
+  } else if (o.def.kind === 'heal') {
+    for (const t of duoTargets(s, o, from)) { const h = Math.min(t.st.hp - t.hp, o.def.power); if (h > 0) { t.hp += h; out.push({ unit: t, heal: h }); } }
+  } else if (o.def.kind === 'buff') {
+    for (const t of duoTargets(s, o, from)) { t.duoBuff = s.turn; out.push({ unit: t, buff: true }); }
+  }
+  o.rudeus.done = true; o.partner.done = true;
+  return out;
 }

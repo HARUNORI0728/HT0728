@@ -1,8 +1,9 @@
 // 「あそびかた」（キャンプと戦闘画面の「？」から）と、第1章の最初だけ出る操作の説明（チュートリアル）。
 // 数値は data.ts / logic.ts の規則から取る（書き写しの食い違いを防ぐ）。
-import { RANK_PTS, S_LIMIT, S_LIMIT_DEFAULT, SUPPORT_BONUS, SUPPORT_CAP, SUPPORT_GAIN, SUPPORT_RANGE, TERRAIN, TRIANGLE, WTYPE_NAMES, ZOC_COST, type WType } from '../data';
-import { ITEM_SLOTS, LINK_MAX, LINK_RANK, POTION_HEAL, WEAPON_SLOTS } from '../logic';
+import { CAST, RANK_PTS, S_LIMIT, S_LIMIT_DEFAULT, SUPPORT_BONUS, SUPPORT_CAP, SUPPORT_GAIN, SUPPORT_RANGE, TERRAIN, TRIANGLE, WTYPE_NAMES, ZOC_COST, type WType } from '../data';
+import { COVER_NAME, DUOS, DUO_BOSS_CAP, ITEM_SLOTS, LINK_MAX, LINK_RANK, POTION_HEAL, WEAPON_SLOTS } from '../logic';
 import { PRACTICE_LIMIT } from '../chapters/practice';
+import { PERSONAL_BOND } from '../chapters/personal';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -90,12 +91,21 @@ const SECTIONS: { id: string; title: string; html: () => string }[] = [
     <li><b>敵の強さ</b>：ふつう／むずかしい（敵の能力が上がる。数と配置は同じ）。はじめから始めるときに選ぶ。</li>
     <li>副目標を達成すると、章クリア時に銀がもらえる。</li>
   </ul>` },
-  { id: 'practice', title: '練習（フリー戦）', html: () => `<ul>
+  { id: 'practice', title: '練習・仲間の章', html: () => `<ul>
     <li>章間のキャンプの「練習」で、クリアした章の地図を使った小さな戦闘ができる。控えの仲間の育成や、支援の絆を進めるのに使う。</li>
     <li>敵は出撃した仲間の平均レベルより少し弱い。全滅させるか、決まったターン数を持ちこたえれば勝ち。会話・増援・宝箱はない。</li>
     <li>経験値は本編の半分。勝つと銀が少しもらえ、絆も進む。勝てるのは1回の章間で${PRACTICE_LIMIT}回まで。</li>
     <li>負けても失うものはない（クラシックでも倒れた仲間は離脱しない）。傷薬も減らない。途中で「撤退する」で切り上げられる（その戦闘の分は残らない）。</li>
     <li>章の進行・クリア記録・実績には数えない。</li>
+    <li><b>仲間の章</b>：ルーデウスとの支援が A になった仲間ごとに、短い個人戦が「練習・仲間の章」に並ぶ。その仲間とルーデウスが必ず出撃し（4人まで）、開幕と終幕に会話がある。初めて勝つと、その仲間<b>専用の品</b>（武器か装飾）と絆+${PERSONAL_BOND}・経験値（本編の半分）。2回目からは報酬なしで何度でも遊べる。練習の回数は使わない。</li>
+    <li>専用の武器は本人しか使えず、売れない。装飾は本人に1つ付いたまま外れず、命中・回避・必殺・威力に効く。</li>
+  </ul>` },
+  { id: 'duo', title: '二人の技・かばう', html: () => `<ul>
+    <li>ルーデウスと<b>結婚した相手</b>（告白に応えて支援S）だけの力。</li>
+    <li><b>二人の技</b>：二人が隣り合い、どちらもまだ行動していないとき、行動メニューに「二人の技：〇〇」が出る。各章で相手ごとに1回。使うと二人とも行動済みになる。射程は使う人の位置から。予測で威力と残りHPが見られる。</li>
+    <li>${Object.entries(DUOS).map(([id, d]) => `<b>${d.name}</b>（${CAST[id]?.name ?? id}）：${d.desc}`).join('<br>')}</li>
+    <li>攻撃の技は必中・反撃なし。威力はルーデウスの魔力と相手の力（か魔力）から決まる。ボスには最大HPの${Math.round(DUO_BOSS_CAP * 100)}%までしか効かない（一撃では倒せない）。</li>
+    <li><b>かばう</b>：二人が隣り合っているとき、敵の攻撃がどちらかに致命傷になりそうなら、もう一方が自動で前に出てマスを入れ替え、代わりに受ける（かばう側が倒れそうなときは出ない）。各章で1人1回。帯に「${COVER_NAME}」と出る。</li>
   </ul>` },
 ];
 

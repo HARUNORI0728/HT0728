@@ -11,7 +11,8 @@
 //                                           script such as 結婚相手3人）, ふたりの時間・<名前>・<番号>「<題>」（条件：告白の後 /
 //                                           告白のN章後 / 第N章のクリア後）, 戦闘・<名前>・<隣接|撤退> (design/script-romance.md),
 //                                           日々・<2桁>「<題>」（条件：第N章のクリア後[・欠けた仲間の台詞は飛ばす]）,
-//                                           食卓・<名前>, 贈り物・<名前>・好き「<品>」 / 贈り物・<名前>・ふつう (design/script-camp.md).
+//                                           食卓・<名前>, 贈り物・<名前>・好き「<品>」 / 贈り物・<名前>・ふつう (design/script-camp.md),
+//                                           個別・<名前>・<開幕|終幕> (design/script-personal.md → personal.<id>.intro|outro).
 //   話者｜表情｜本文                      → one line. 表情 = normal/smile/angry/sad/dere, or - (no portrait: art: false).
 //                                           （地の文） = narration (who: '').
 //   話者｜表情｜本文｜演出                → the same line with staging (line.fx): names joined by ・ (or 、), at most one
@@ -152,6 +153,11 @@ for (const file of files) {
         const who = NAME_IDS[m[1]];
         if (!who) { fail(at, `戦闘中のひとことの名前を読めません: ${m[1]}`); return; }
         kind = 'bark'; id = `${who}:${m[2] === '隣接' ? 'adj' : 'fall'}`; title = label;
+      } else if ((m = label.match(/^個別・(.+?)・(開幕|終幕)$/))) {
+        // 仲間の章（design/script-personal.md）：personal.<id>.intro / .outro。chapter 12 = 記録の「仲間の章」。
+        const who = NAME_IDS[m[1]];
+        if (!who) { fail(at, `仲間の章の名前を読めません: ${m[1]}`); return; }
+        id = `personal.${who}.${m[2] === '開幕' ? 'intro' : 'outro'}`; title = `仲間の章　${m[1]}　${m[2]}`; chapter = 12;
       } else if (part) {
         if (label === '序章') { id = 'prologue'; title = part.title; }
         else {

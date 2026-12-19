@@ -1,9 +1,10 @@
 import { renderRecords } from './ui/records';
 import { renderCompanions } from './ui/companions';
 import { nextReady } from './ui/next-ready';
-import { PRACTICE_LIMIT, PRACTICE_EXP, practiceAt, practiceGold, practicesFor, scaledFoes } from './chapters/practice';
+import { PRACTICE_LIMIT, PRACTICE_EXP, personalOf, practiceAt, practiceGold, practicesFor, scaledFoes } from './chapters/practice';
+import { PERSONALS, PERSONAL_BOND, PERSONAL_RANK, type PersonalDef } from './chapters/personal';
 // Screen, input and turn flow. Rules live in logic.ts.
-import { CAST, CHAPTERS, CHARS, CLASSES, RANKS, RANK_PTS, STAT_KEYS, STAT_NAMES, SCHOOLS, SKILLS, SUPPORTS, SUPPORT_BONUS, WEAPONS, WTYPE_NAMES, chapterDef, hasChapter, type EnemyDef, type Line, type Stats, type SupportPair } from './data';
+import { ACCESSORIES, CAST, CHAPTERS, CHARS, CLASSES, RANKS, RANK_PTS, STAT_KEYS, STAT_NAMES, SCHOOLS, SKILLS, SUPPORTS, SUPPORT_BONUS, WEAPONS, WTYPE_NAMES, chapterDef, hasChapter, type EnemyDef, type Line, type Stats, type SupportPair } from './data';
 import {
   DIFFICULTY_NAMES, levelName, POTION_HEAL, addExp, alive, bondStatus, canEscape, canSeize, dangerTiles, linkPartner, objectives, dist, expGain, fight, forecast, gainBonds, goalText, heal, healAmount, healExp, healTargets,
   initBonds, inRange, key, loseCond, makeEnemy, makeUnit, maxRank, newChapter, nextNeed, outcome, pairKey, planEnemy, promote, promoOptions, rankName, rankUp, readyPairs, talksPerClear,
@@ -11,7 +12,7 @@ import {
   beaconFire, bossPhase, devicesAt, devicesFor, useDevice, visibleTo, wardTiles,
   bossId, dueTalks, fightTalks, needsMet, onMap, talkKey, clearSlow, expBoost, familiarHeal, hasSkill, healingWind, skillsOf, shownVisits, visitFlag, visitsFor,
   CANDIDATES, advanceStage, answerConfession, applyAiSwitch, applyTerrainChanges, ensureMarried, isConfession, markedTiles, marriedTo, seizeFlag, stageBgm, stageOf,
-  LINK_NAME, effLv, type Bonds, type Difficulty, type SortiePlan, type State, type Unit,
+  LINK_NAME, addBond, findPair, DUOS, COVER_NAME, applyCover, coverFor, duoDamage, duoOptions, duoTargets, useDuo, type DuoOption, effLv, type Bonds, type Difficulty, type SortiePlan, type State, type Unit,
 } from './logic';
 import { confessionScene, endingSequence, placeholderTalk, sceneById, supportScene, wifeLines, wifeTalksAvailable, type EndingCtx } from './story';
 import { adjacentBark, applyChoice, dailyChoice, dailyLines, dailyTalksAvailable, dateTalksAvailable, fallBark, wedChapters, wedKey, wifeChoice } from './story';
@@ -23,7 +24,7 @@ import { JINGLES, SONG_NAMES } from './audio/songs';
 import { invBlock, renderShop } from './ui/shop-ui';
 import { GIFT_PER_CAMP, ITEMS, chapterReward, shopName, takeLoot } from './shop';
 import { hideTutorial, mountHelp, openHelp, startTutorial, tutorialDone, tutorialStep } from './ui/help';
-import { BG_ART, EVENT_ART } from './art-manifest';
+import { BG_ART, EVENT_ART, TERRAIN_AFTER_ART } from './art-manifest';
 import { RES, T } from './render/common';
 import { FLOAT_LIFE, captureDying, drawCursor, drawDying, drawEdgeMarks, drawFloat, drawTile, drawVignette, type Dying, type Float } from './render/fx';
 import { drawTerrain } from './render/terrain';
@@ -32,7 +33,7 @@ import { drawIcon, drawUnit, imageKey } from './render/units';
 import { SCENES, SCENE_ORDER, type SceneId } from './script/scenes';
 import { faceHtml, idForName, idForUnit, loadMapArt, loadUnitArtFor, mapArtUrl, portraitUrl, preloadPortrait, spriteUrl, whenArt } from './render/art';
 import { chapterAssets, prefetchChapter, prefetchLog } from './render/prefetch';
-import { BLOCKING, changedTiles, drawGrid, drawGuideMarks, paintedLayer } from './render/mapart';
+import { BLOCKING, afterPatches, changedTiles, drawGrid, drawGuideMarks, paintedLayer } from './render/mapart';
 import { audio } from './audio/engine';
 import { chooseMapTrack, engagedBoss, openingTrack, restoresMapTrack } from './audio/map-track';
 import { mountAudioUi } from './audio/ui';
@@ -81,7 +82,7 @@ try { const j = localStorage.getItem(GRID_KEY); if (j) { const d = JSON.parse(j)
 const gridOn = () => gridPref[paintedMap ? 'painted' : 'auto'];
 /** An empty tile the player tapped to read its terrain (outlined until the next action). */
 let probe: { x: number; y: number } | null = null;
-type Mode = 'idle' | 'move' | 'menu' | 'target' | 'heal' | 'busy';
+type Mode = 'idle' | 'move' | 'menu' | 'target' | 'heal' | 'duo' | 'busy';
 let mode: Mode = 'busy';
 let sel: Unit | null = null, picked: Unit | null = null, inspect: Unit | null = null;
 let stops = new Set<string>(), threat = new Set<string>();
@@ -265,6 +266,8 @@ interface Camp {
   tent?: TentUse;
   /** この章間に勝った練習（フリー戦）の回数。v6 の任意項目。章をクリアすると新しい Camp になり 0 に戻る。 */
   practice?: number;
+  /** 初めて勝った仲間の章（その仲間の id。報酬を受け取った印）。v6 の任意項目。章をクリアしても引き継ぐ。 */
+  personal?: string[];
 }
 /**
  * seen = conversations watched (for the camp's 記録): scene ids (序章・開幕・終幕・幕間) and support talks
@@ -322,7 +325,7 @@ function normalize(d: any): SaveData | null {
   const c = d?.camp;
   let cp: Camp | null = null;
   if (c && Array.isArray(c.roster) && typeof c.next === 'number' && typeof c.cleared === 'number' && c.cleared >= 1) {
-    cp = { next: c.next, cleared: c.cleared, roster: c.roster.filter(validUnit), bonds: initBonds(c.bonds), difficulty: validDiff(c.difficulty), gold: Number.isFinite(c.gold) && c.gold > 0 ? Math.floor(c.gold) : 0, ...(c.ended === true ? { ended: true } : {}), ...(SCHOOLS.includes(c.school) ? { school: c.school } : {}), ...(c.hard === true ? { hard: true } : {}), ...(Array.isArray(c.bench) ? { bench: c.bench.filter((g: any) => g && typeof g.id === 'string' && typeof g.exp === 'number') } : {}), ...(Array.isArray(c.stash) ? { stash: c.stash.filter(validStash) } : {}), ...runStats(c), ...(validTent(c.tent) ? { tent: validTent(c.tent) } : {}), ...(fin(c.practice) ? { practice: Math.min(PRACTICE_LIMIT, fin(c.practice)) } : {}) };
+    cp = { next: c.next, cleared: c.cleared, roster: c.roster.filter(validUnit), bonds: initBonds(c.bonds), difficulty: validDiff(c.difficulty), gold: Number.isFinite(c.gold) && c.gold > 0 ? Math.floor(c.gold) : 0, ...(c.ended === true ? { ended: true } : {}), ...(SCHOOLS.includes(c.school) ? { school: c.school } : {}), ...(c.hard === true ? { hard: true } : {}), ...(Array.isArray(c.bench) ? { bench: c.bench.filter((g: any) => g && typeof g.id === 'string' && typeof g.exp === 'number') } : {}), ...(Array.isArray(c.stash) ? { stash: c.stash.filter(validStash) } : {}), ...runStats(c), ...(validTent(c.tent) ? { tent: validTent(c.tent) } : {}), ...(fin(c.practice) ? { practice: Math.min(PRACTICE_LIMIT, fin(c.practice)) } : {}), ...(Array.isArray(c.personal) ? { personal: c.personal.filter((id: unknown) => typeof id === 'string' && PERSONALS.some(p => p.who === id)) } : {}) };
     if (typeof c.endingId === 'string' && c.endingId) cp.endingId = c.endingId;
     if (!battle && chapterDef(cp.cleared - 1)?.ending && (cp.endingId || cp.ended)) {
       const clear = loadClear();
@@ -467,6 +470,7 @@ function render(now = performance.now()) {
     if (auto && (mode === 'target' || mode === 'heal')) for (const c of auto.cands) if (c !== auto.cands[auto.idx]) tile(key(c.x, c.y), 'move', 0.5);
     if (mode === 'target') for (const t of targets) tile(key(t.x, t.y), 'target', t === picked ? 1 : pulse);
     if (mode === 'heal') for (const t of targets) tile(key(t.x, t.y), 'heal', t === picked ? 1 : pulse);
+    if (mode === 'duo') for (const t of targets) tile(key(t.x, t.y), t.team === 'red' ? 'target' : 'heal', t === picked ? 1 : pulse);
     if (route && sel && (mode !== 'busy' || offs.has(sel.uid))) drawRoute(ctx, route);
     // 支援表示：自軍を選んで移動先を選ぶ間と、移動後の行動メニュー中だけ（render/bonds.ts）
     const bonds = inBattle && sel && sel.team === 'blue' && (mode === 'move' || mode === 'menu') ? bondMarks(S, sel) : null;
@@ -549,7 +553,7 @@ async function tween(u: Unit, x: number, y: number) {
 async function banner(text: string, ms = 900, cls = '') { const b = $('banner'); b.textContent = text; b.className = cls; b.hidden = false; await new Promise<void>(r => setTimeout(r, ms * readPace())); b.hidden = true; b.className = ''; }
 
 // ---------- 見せ場（ボスの名乗り・章タイトル・勝敗・クラスチェンジ・結婚・支援ランク上昇） ----------
-type ShowKind = 'boss' | 'chapter' | 'win' | 'lose' | 'cc' | 'wed' | 'sup';
+type ShowKind = 'boss' | 'chapter' | 'win' | 'lose' | 'cc' | 'wed' | 'sup' | 'duo';
 interface ShowOpts { kind: ShowKind; main: string; sub?: string; note?: string; pics?: (string | null)[] }
 /** Opens the full-screen moment (portraits, rings, a titled band). Returns a function that fades it out. */
 function openShow(o: ShowOpts): () => Promise<void> {
@@ -626,7 +630,7 @@ function hud() {
 /** Weapons as shown in panels: fang units get their built-in attack, staves are listed with the rest. */
 function wpsText(u: Unit, withType = true) {
   const ids = [...usable(u).filter(w => WEAPONS[w].type === 'fang'), ...u.wps];
-  return ids.map(w => WEAPONS[w].type === 'fang' ? weaponLabel(u, w) : withType ? `${WEAPONS[w].name}（${WTYPE_NAMES[WEAPONS[w].type]}）` : WEAPONS[w].name).join(withType ? '　' : '・') || 'なし';
+  return (ids.map(w => WEAPONS[w].type === 'fang' ? weaponLabel(u, w) : withType ? `${WEAPONS[w].name}（${WTYPE_NAMES[WEAPONS[w].type]}）` : WEAPONS[w].name).join(withType ? '　' : '・') || 'なし') + (u.acc && ACCESSORIES[u.acc] ? (withType ? `　装飾：${ACCESSORIES[u.acc].name}（${ACCESSORIES[u.acc].desc}）` : `・${ACCESSORIES[u.acc].name}`) : '');
 }
 function unitHtml(u: Unit) {
   const st = STAT_KEYS.filter(k => k !== 'hp').map(k => `<div><span>${STAT_NAMES[k]}</span>${u.st[k]}</div>`).join('');
@@ -635,12 +639,21 @@ function unitHtml(u: Unit) {
   const face = faceHtml(u, 'big');
   return `<div class="ucard${face ? '' : ' noface'}">${face}<div class="ubody"><div class="uhead"><b class="${u.team}">${u.name}</b><span>${CLASSES[u.cls].name}　Lv ${u.lv}${u.gr ? `　EXP ${u.exp}` : ''}</span></div>
     <div class="hp">HP ${u.hp} / ${u.st.hp}<div class="bar"><i style="width:${100 * u.hp / u.st.hp}%;background:${u.team === 'blue' ? '#5aa7ff' : '#ff6f61'}"></i></div></div></div></div>
-    <div class="stats">${st}</div><div class="wps">${wps}　／　${t.name}（守備+${t.def} 回避+${t.avo}）　／　移動 ${Math.max(1, CLASSES[u.cls].mov - (u.slow ?? 0))}（${MTYPE_NAMES[CLASSES[u.cls].mtype]}）</div>${skillLine(u)}${u.team === 'blue' ? bondLine(u) : ''}`;
+    <div class="stats">${st}</div><div class="wps">${wps}　／　${t.name}（守備+${t.def} 回避+${t.avo}）　／　移動 ${Math.max(1, CLASSES[u.cls].mov - (u.slow ?? 0))}（${MTYPE_NAMES[CLASSES[u.cls].mtype]}）</div>${skillLine(u)}${u.team === 'blue' ? bondLine(u) + duoLine(u) : ''}`;
 }
 /** スキル名と説明（systems.md §4。戦闘中に有効な最大3つ）。 */
 function skillLine(u: Unit) {
   const ks = skillsOf(u);
   return ks.length ? `<div class="skills">${ks.map(k => `<div class="skill"><b>${SKILLS[k].name}</b><span>${SKILLS[k].desc}</span></div>`).join('')}</div>` : '';
+}
+/** 結婚した二人の「二人の技」と「かばう」が、この章でまだ使えるか（ルーデウスと結婚相手の情報欄）。 */
+function duoLine(u: Unit) {
+  const wed = marriedTo(S.bonds), mates = u.id === 'rudeus' ? wed : wed.includes(u.id) ? ['rudeus'] : [];
+  const items = mates.filter(id => S.units.some(o => o.team === 'blue' && o.id === id && onMap(o))).map(id => {
+    const spouse = id === 'rudeus' ? u.id : id, d = DUOS[spouse];
+    return `${esc(castName(id))}と　${d ? `${esc(d.name)} ${S.flags[`duo:${spouse}`] ? '済' : '可'}　` : ''}${COVER_NAME} ${S.flags[`cover:${u.id}`] ? '済' : '可'}`;
+  });
+  return items.length ? `<div class="bondl"><span>二人</span>${items.join('　／　')}</div>` : '';
 }
 /** One-line summary of a unit's supports with allies on this map. */
 function bondLine(u: Unit) {
@@ -672,7 +685,7 @@ function menu(items: [string, () => void, string?][]) {
     };
     m.appendChild(b);
   }
-  mobileMap.updateMenu(mode === 'menu' ? 'commands' : (mode === 'target' || mode === 'heal') && picked ? 'forecast' : mode === 'move' && sel ? 'select' : 'map');
+  mobileMap.updateMenu(mode === 'menu' ? 'commands' : (mode === 'target' || mode === 'heal' || mode === 'duo') && (picked || mode === 'duo') ? 'forecast' : mode === 'move' && sel ? 'select' : 'map');
 }
 
 // ---------- music ----------
@@ -817,6 +830,7 @@ function goBack(): boolean {
   if (mode === 'move') { idle(); return true; }
   if (mode === 'menu') { undoMove(); return true; }
   if (mode === 'target' || mode === 'heal') { if (auto) undoMove(); else openMenu(); return true; }
+  if (mode === 'duo') { duoPick = null; openMenu(); return true; }
   if (mode === 'idle' && (inspect || probe)) { inspect = null; idle(); return true; }
   return false;
 }
@@ -885,6 +899,7 @@ function openMenu() {
   const vs = visitsFor(S, u);
   for (const v of vs) items.push([(v.kind === 'chest' ? '開ける' : '訪問') + (vs.length > 1 ? `（${v.x},${v.y}）` : ''), () => void doVisit(u, v), 'primary']);
   for (const d of devicesFor(S, u)) items.push([`仕掛け：${d.label}`, () => void doDevice(u, d), 'primary']);
+  items.push(...duoItems(u));
   if (u.potions > 0 && u.hp < u.st.hp) items.push([`傷薬（残り${u.potions}）`, () => { u.potions--; u.hp = Math.min(u.st.hp, u.hp + POTION_HEAL); float(u, `+${POTION_HEAL}`, '#8fe0a0'); audio.sfx('heal'); finish(u); }]);
   items.push(['待機', () => finish(u)]);
   items.push(['もどる', undoMove, 'back']);
@@ -1096,6 +1111,9 @@ async function tapAt(clientX: number, clientY: number) {
     if (u && u.team === 'red') { const wid = usable(sel!).find(w => inRange(WEAPONS[w], dist(sel!, u))); if (wid) { chooseTarget(wid, alive(S, 'red').filter(t => inRange(WEAPONS[wid], dist(sel!, t)))); pickTarget(u); return; } }
     if (u && u.team === 'blue') { const sid = staves(sel!).find(w => healTargets(S, sel!, w).includes(u)); if (sid) { chooseHeal(sid, healTargets(S, sel!, sid)); pickHeal(u); return; } }
     audio.sfx('cancel'); undoMove(); // 地図の別の場所：移動を取り消す
+  } else if (mode === 'duo') {
+    if (u && duoPick && targets.includes(u) && (duoPick.o.def.kind === 'strike' || duoPick.o.def.kind === 'area')) return pickDuo(u);
+    audio.sfx('cancel'); duoPick = null; openMenu();
   } else if (mode === 'target' || mode === 'heal') {
     if (u && targets.includes(u)) return mode === 'target' ? pickTarget(u) : pickHeal(u);
     if (!auto) { audio.sfx('cancel'); return openMenu(); }
@@ -1165,6 +1183,20 @@ async function defeatFx(u: Unit) {
 async function battle(att: Unit, wid: string, def: Unit) {
   // a member's first fight, then the first clash with a boss (a dedicated version for this member replaces the generic one)
   route = null;
+  // かばう：結婚相手（とルーデウス）が、致命傷になりそうな攻撃を前に出て代わりに受ける（logic.ts coverFor）
+  const guard = coverFor(S, att, wid, def);
+  if (guard) {
+    const hurt = def;
+    await follow([hurt, guard]);
+    const gx = guard.x, gy = guard.y, hx = hurt.x, hy = hurt.y;
+    applyCover(S, hurt, guard);
+    guard.x = gx; guard.y = gy; hurt.x = hx; hurt.y = hy; // tween from the old tiles
+    audio.sfx('emoSurprise');
+    await Promise.all([tween(guard, hx, hy), tween(hurt, gx, gy)]);
+    skillBand(guard, COVER_NAME); audio.sfx('fxDraw');
+    await sleep(520);
+    def = guard;
+  }
   const skip: ReturnType<typeof dueTalks> = [];
   const evs = fightTalks(S, att, def, skip);
   for (const e of skip) { S.flags[talkKey(e.scene)] = true; persistFlag(talkKey(e.scene)); }
@@ -1246,7 +1278,7 @@ async function checkEnd(): Promise<boolean> {
     const roster = rosterOf(S), benchUp = benchExp(S, roster), reward = chapterReward(S.chapter + 1) + (Number(S.flags.loot) || 0) + extra; // loot = 抜け目なし
     const stash = [...(camp?.stash ?? carriedStash(S)), ...battleStash(S)];
     const stats = { turns: (camp?.turns ?? 0) + S.turn, falls: (camp?.falls ?? 0) + (Number(S.flags.falls) || 0), ...((camp?.round ?? Number(S.flags[`${CARRY}round`])) > 1 ? { round: camp?.round ?? Number(S.flags[`${CARRY}round`]) } : {}) };
-    camp = { next: S.chapter + 1, cleared: S.chapter + 1, roster, bonds: S.bonds, difficulty: S.difficulty, gold: (camp?.gold ?? (Number(S.flags[`${CARRY}gold`]) || 0)) + reward, ...stats, ...(camp?.school ? { school: camp.school } : {}), ...(stash.length ? { stash } : {}), ...(S.hard ? { hard: true } : {}), bench: benchUp.map(g => ({ id: g.id, exp: g.exp, fromLv: g.fromLv, lv: g.lv })), ...(camp?.ended ? { ended: true } : {}) };
+    camp = { next: S.chapter + 1, cleared: S.chapter + 1, roster, bonds: S.bonds, difficulty: S.difficulty, gold: (camp?.gold ?? (Number(S.flags[`${CARRY}gold`]) || 0)) + reward, ...stats, ...(camp?.school ? { school: camp.school } : {}), ...(stash.length ? { stash } : {}), ...(S.hard ? { hard: true } : {}), bench: benchUp.map(g => ({ id: g.id, exp: g.exp, fromLv: g.fromLv, lv: g.lv })), ...(camp?.ended ? { ended: true } : {}), ...(camp?.personal?.length ? { personal: camp.personal } : {}) };
     markSeen(ch.outro); if (ch.interlude) markSeen(ch.interlude);
     inBattle = false; save();
     await playScene(ch.outro);
@@ -1273,6 +1305,8 @@ const practiceLeft = () => (camp ? Math.max(0, PRACTICE_LIMIT - (camp.practice ?
  */
 async function practiceEnd(win: boolean) {
   const p = practiceAt(S.chapter)!, c = camp;
+  const mine = personalOf(S.chapter);
+  if (mine) return personalEnd(mine, win);
   await outcomeBanner(win);
   let msg = `練習「${p.name}」は負けてしまった。練習なので、失ったものはない。`;
   if (win && c) {
@@ -1289,6 +1323,54 @@ async function practiceEnd(win: boolean) {
   inBattle = false; engaged.clear(); save();
   if (c) { showCamp(msg); $('camp').scrollTop = 0; } else showTitle(); // the result line sits at the top of the camp
 }
+/** 練習の勝利で、出撃した仲間の Lv・経験値・能力・魔術の位をキャンプの名簿へ写す。上がった人の「名前 LvN」を返す。 */
+function carryPractice(c: Camp): string[] {
+  const ups: string[] = [];
+  for (const u of S.units) {
+    if (u.team !== 'blue' || u.guest) continue;
+    const r = c.roster.find(x => x.id === u.id); if (!r) continue;
+    if (u.lv > r.lv) ups.push(`${u.name} Lv${u.lv}`);
+    r.lv = u.lv; r.exp = u.exp; r.st = { ...u.st }; r.hp = r.st.hp; if (u.arts) r.arts = { ...u.arts };
+  }
+  return ups;
+}
+// ---------- 仲間の章（chapters/personal.ts） ----------
+/** いま遊べる仲間の章：ルーデウスとの支援が A 以上で、その仲間が名簿にいて離脱していない。 */
+const personalsFor = (c: Camp) => PERSONALS.filter(p => (c.bonds[pairKey('rudeus', p.who)]?.rank ?? 0) >= PERSONAL_RANK && c.roster.some(u => u.id === p.who && !u.out));
+const personalDone = (c: Camp, who: string) => !!c.personal?.includes(who);
+/** 報酬の品の名前と効果（一覧・結果の文に使う）。 */
+function rewardText(p: PersonalDef) {
+  const w = p.reward.weapon ? WEAPONS[p.reward.weapon] : null, a = p.reward.acc ? ACCESSORIES[p.reward.acc] : null;
+  return w ? `${w.name}（${WTYPE_NAMES[w.type]}・威力${w.mt} 命中${w.hit} 必殺${w.crit}）` : a ? `${a.name}（装飾・${a.desc}）` : '';
+}
+/**
+ * 仲間の章の決着。初めて勝ったとき：練習と同じく出撃した仲間の成長を名簿へ、その仲間専用の品と絆+10、終幕の会話。
+ * 2回目以降の勝ち：終幕の会話だけ（何も持ち帰らない）。負け：何も持ち帰らない。章の進行・記録・練習の回数には触れない。
+ */
+async function personalEnd(p: PersonalDef, win: boolean) {
+  const c = camp, who = castName(p.who);
+  await outcomeBanner(win);
+  let msg = `仲間の章「${p.name}」は負けてしまった。失ったものはない。もう一度挑める。`;
+  if (win && c) {
+    const first = !personalDone(c, p.who);
+    if (first) {
+      const ups = carryPractice(c);
+      c.bonds = S.bonds;
+      const pr = findPair('rudeus', p.who), added = pr ? addBond(c.bonds, pr, PERSONAL_BOND) : 0;
+      const r = c.roster.find(u => u.id === p.who);
+      let where = '';
+      if (r && p.reward.acc) r.acc = p.reward.acc;
+      else if (r && p.reward.weapon) { if (r.wps.length < WEAPON_SLOTS) r.wps.push(p.reward.weapon); else { (c.stash ??= []).push(p.reward.weapon); where = '（武器枠がいっぱいなので倉庫へ）'; } }
+      c.personal = [...(c.personal ?? []), p.who];
+      msg = `仲間の章「${p.name}」に勝利！　${who}専用の${rewardText(p)}を手に入れた${where}。${added ? `　ルーデウスと${who}の絆 +${added}。` : ''}${ups.length ? `（${ups.join('、')}）` : ''}`;
+    } else msg = `仲間の章「${p.name}」に勝利！　（報酬は受け取り済み。経験値も持ち帰らない）`;
+    inBattle = false; engaged.clear(); save();
+    markSeen(p.chapter.outro);
+    await playScene(p.chapter.outro);
+  }
+  inBattle = false; engaged.clear(); save();
+  if (c) { showCamp(msg); $('camp').scrollTop = 0; } else showTitle();
+}
 /** 練習を始める：名簿から選んだ仲間で出撃し、敵の Lv を出撃した仲間の平均（実効Lv）に合わせる。 */
 function startPractice(index: number, picks?: string[]) {
   const c = camp, p = practiceAt(index);
@@ -1299,14 +1381,20 @@ function startPractice(index: number, picks?: string[]) {
   const avg = blue.reduce((a, u) => a + effLv(u), 0) / blue.length;
   let uid = Math.max(...st.units.map(u => u.uid)) + 1;
   st.units = [...blue, ...scaledFoes(p, avg).map(e => makeEnemy(e, uid++, c.hard ? p.from - 1 : undefined))];
-  void start(st, false);
+  void start(st, !!personalOf(index)); // 仲間の章は題の帯と開幕の会話から
   return true;
+}
+/** 仲間の章を始める（出撃準備を通さずに。テスト・__game 用）。遊べないときは false。 */
+function startPersonal(who: string, picks?: string[]) {
+  const p = PERSONALS.find(q => q.who === who);
+  if (!camp || !p || !personalsFor(camp).includes(p)) return false;
+  return startPractice(p.index, picks);
 }
 /** 「練習」：選べる練習の一覧（キャンプの本文に出す）。 */
 function renderPracticePick() {
   const c = camp!, left = practiceLeft();
   $('campTabs').hidden = true; $('campBtns').hidden = true; $('campGold').hidden = true;
-  $('campTitle').textContent = '練習（フリー戦）';
+  $('campTitle').textContent = personalsFor(c).length ? '練習・仲間の章' : '練習（フリー戦）';
   $('camp').scrollTop = 0;
   const body = $('campBody'); body.innerHTML = '';
   body.appendChild(el('p', 'hint', `クリアした章の地図で、小さな戦闘をする。経験値は本編の半分、勝つと銀が少し、支援の絆も進む。負けても失うものはない（倒れた仲間も離脱しない）。敵は出撃した仲間の平均より少し弱い。<br>この章間に勝てるのは${PRACTICE_LIMIT}回まで（あと<b>${left}</b>回）。`));
@@ -1314,6 +1402,23 @@ function renderPracticePick() {
     const b = document.createElement('button');
     b.className = 'pick practice'; b.dataset.practice = String(p.index); b.disabled = left <= 0;
     b.innerHTML = `<span class="pname"><b>${esc(p.name)}</b><span>${esc(chapterDef(p.from - 1).title.split(/\s+/)[0])}の地図</span></span><small>${esc(p.desc)}</small><em>${left > 0 ? '選ぶ' : '済み'}</em>`;
+    b.onclick = () => {
+      const plan = sortiePlan(p.index, c.roster);
+      prep = { index: p.index, plan, picks: [...plan.picks] };
+      campMsg(''); renderPrep();
+    };
+    body.appendChild(b);
+  }
+  // 仲間の章（ルーデウスとの支援 A 以上で解放。練習の回数は使わない）
+  const mine = personalsFor(c);
+  body.appendChild(el('h3', 'prepHead', '仲間の章'));
+  body.appendChild(el('p', 'hint', mine.length
+    ? `ルーデウスとの支援が A になった仲間の、短い個人戦。その仲間とルーデウスが必ず出撃する（4人まで）。初めて勝つと、その仲間専用の品と絆+${PERSONAL_BOND}、経験値（本編の半分）。2回目からは報酬なしで何度でも遊べる。練習の回数は使わない。`
+    : 'ルーデウスとの支援が A になった仲間ごとに、短い個人戦が解放される。'));
+  for (const p of mine) {
+    const b = document.createElement('button'), done = personalDone(c, p.who);
+    b.className = 'pick practice personal'; b.dataset.personal = p.who;
+    b.innerHTML = `<span class="pname"><b>${esc(castName(p.who))}「${esc(p.name)}」</b><span>${esc(chapterDef(p.from - 1).title.split(/\s+/)[0])}の地図</span></span><small>${esc(p.desc)}<br>報酬：${done ? '受け取り済み' : esc(rewardText(p))}</small><em>${done ? 'もう一度' : '選ぶ'}</em>`;
     b.onclick = () => {
       const plan = sortiePlan(p.index, c.roster);
       prep = { index: p.index, plan, picks: [...plan.picks] };
@@ -1329,8 +1434,8 @@ function renderPracticePick() {
 function syncPracticeBtn() {
   const b = $<HTMLButtonElement>('btnPractice'); if (!b || !camp) return;
   b.hidden = !practicesFor(camp.cleared).length || !!camp.ended || pendingFinale();
-  const left = practiceLeft();
-  b.textContent = left > 0 ? `練習（あと${left}回）` : '練習（済み）';
+  const left = practiceLeft(), mine = personalsFor(camp).length;
+  b.textContent = (left > 0 ? `練習（あと${left}回）` : '練習（済み）') + (mine ? `・仲間の章${mine}` : '');
 }
 
 /** The state at the start of the current chapter (from the camp, or a new game for chapter 1), with the same members picked on the sortie screen. */
@@ -1400,6 +1505,79 @@ function skillBand(u: Unit, name: string) {
   el.className = link ? 'link' : ''; el.hidden = false; void el.offsetWidth; el.classList.add('go');
   const k = pace(); if (k > 0 && k < 1) for (const a of el.getAnimations()) a.playbackRate = 1 / k;
   clearTimeout(skillBandT); skillBandT = window.setTimeout(() => { el.hidden = true; }, 900 * pace());
+}
+// ---------- 結婚相手との二人の技（logic.ts DUOS） ----------
+let duoPick: { o: DuoOption; from: Unit } | null = null;
+/** 行動メニューの「二人の技：〇〇」（使える相手がいて、対象がいるときだけ）。 */
+function duoItems(u: Unit): [string, () => void, string?][] {
+  return duoOptions(S, u).filter(o => duoTargets(S, o, u).length).map(o => [`二人の技：${o.def.name}`, () => chooseDuo(o, u), 'primary duo'] as [string, () => void, string]);
+}
+function chooseDuo(o: DuoOption, u: Unit) {
+  audio.sfx('cursor');
+  duoPick = { o, from: u }; mode = 'duo'; picked = null;
+  const ts = duoTargets(S, o, u), mate = u === o.rudeus ? o.partner : o.rudeus;
+  targets = ts;
+  const head = `<p class="hint duoHint"><b>二人の技「${esc(o.def.name)}」</b>（${esc(mate.name)}と。各章1回。使うと二人とも行動済み）<br>${esc(o.def.desc)}。</p>`;
+  if (o.def.kind === 'strike' || o.def.kind === 'area') {
+    info(`${head}<p class="hint">相手をタップ。</p>`);
+    menu([['もどる', goBack, 'back']]);
+    if (ts.length === 1) pickDuo(ts[0]);
+    return;
+  }
+  const list = ts.map(t => o.def.kind === 'heal' ? `${esc(t.name)} HP ${t.hp} → ${Math.min(t.st.hp, t.hp + o.def.power)}` : esc(t.name)).join('、');
+  info(`${head}<p class="fcsup">${o.def.kind === 'heal' ? '回復' : '強化'}：${list}</p>`);
+  menu([['使う', () => void doDuo(), 'primary'], ['もどる', goBack, 'back']]);
+}
+function pickDuo(t: Unit) {
+  if (!duoPick) return;
+  audio.sfx('cursor');
+  const { o, from } = duoPick, dmg = duoDamage(S, o, t);
+  picked = t;
+  const splash = o.def.kind === 'area' ? alive(S, 'red').filter(e => e !== t && dist(e, t) === 1 && !e.retreated) : [];
+  const mate = from === o.rudeus ? o.partner : o.rudeus;
+  info(`<div class="fc duoFc"><div class="n blue fcwho">${faceHtml(from, 'fcface', 'angry')}<span>${esc(from.name)}・${esc(mate.name)}</span></div><div class="k vs">技</div><div class="n red fcwho">${faceHtml(t, 'fcface')}<span>${esc(t.name)}</span></div>
+    <div class="n blue">${esc(o.def.name)}</div><div class="k">威力</div><div class="n red">${dmg}</div>
+    <div class="n blue">必中</div><div class="k">HP</div><div class="n red">${t.hp} → ${t.hp - dmg}</div></div>
+    <p class="fcsup">反撃なし。${t.boss ? `ボスには最大HPの4割まで。` : ''}${o.def.slow ? `当たると次の敵軍フェイズの移動力-${o.def.slow}。` : ''}${splash.length ? `巻き込み：${splash.map(e => `${esc(e.name)} ${duoDamage(S, o, e, 0.6)}`).join('、')}` : ''}</p>`);
+  menu([['使う', () => void doDuo(t), 'primary'], ['もどる', () => chooseDuo(o, from), 'back']]);
+}
+async function doDuo(t?: Unit) {
+  const p = duoPick; if (!p) return;
+  duoPick = null; mode = 'busy'; menu([]); hud(); auto = null;
+  const { o, from } = p;
+  await showcase({ kind: 'duo', sub: '二人の技', main: o.def.name, note: `${o.rudeus.name} × ${o.partner.name}`, pics: [picOf('rudeus', 'angry'), picOf(o.spouse, o.def.kind === 'heal' || o.def.kind === 'buff' ? 'smile' : 'angry')] }, 1500);
+  const hp0 = new Map(alive(S, 'red').map(e => [e.uid, e.hp]));
+  const hits = useDuo(S, o, from, t);
+  if (hits.length) await follow(hits.map(h => h.unit));
+  skillBand(from, o.def.name);
+  const harm = o.def.kind === 'strike' || o.def.kind === 'area';
+  audio.sfx(harm ? 'crit' : o.def.kind === 'heal' ? 'heal' : 'emoSparkle');
+  if (pace() > 0) { flashFx = { t0: performance.now(), dur: 420, a: harm ? 0.7 : 0.45 }; if (harm) shakeFx = { t0: performance.now(), dur: 380 * pace(), amp: 5 }; }
+  for (const h of hits) float(h.unit, h.dmg !== undefined ? `${h.dmg}` : h.heal ? `+${h.heal}` : `威力+2 命中+15`, h.dmg !== undefined ? '#ffe36a' : h.heal ? '#8fe0a0' : '#9fe8ff');
+  await sleep(520);
+  let kills = 0;
+  for (const h of hits) {
+    if (h.dmg === undefined) continue;
+    if (h.unit.hp <= 0) { kills++; audio.sfx('kill'); await defeatFx(h.unit); }
+    else if (h.unit.retreated) { float(h.unit, '撤退', '#e8c56a'); await sleep(600); }
+  }
+  const downBoss = hits.filter(h => h.dmg !== undefined && (h.unit.hp <= 0 || h.unit.retreated) && hp0.get(h.unit.uid)! > 0).map(h => bossId(h.unit)).filter((id): id is string => !!id);
+  if (downBoss.length) await runTalks(dueTalks(S, w => w.type === 'bossDefeat' && downBoss.includes(w.boss)));
+  for (const ph of bossPhase(S)) {
+    const id = bossId(ph.unit);
+    await runTalks(dueTalks(S, w => w.type === 'bossHalf' && w.boss === id));
+    float(ph.unit, ph.unit.rage ? '怒り' : '本気', '#ff9a8f');
+    for (const c of ph.called) float(c, '増援', '#ff9a8f');
+    for (const b of ph.blasted) float(b.unit, `${b.dmg}`, '#ffffff');
+    if (ph.called.length) await follow(ph.called);
+    await sleep(600);
+  }
+  if (from.gr && from.hp > 0) {
+    const gains = addExp(from, practiceExp(expBoost(S, from, kills ? 30 : 12)));
+    if (gains) { audio.jingle('levelup'); await banner(`${from.name} レベルアップ！ Lv ${from.lv}　` + (gainText(gains) || '成長なし'), 1700); }
+  }
+  if (restoresMapTrack(outcome(S))) mapMusic();
+  finish(from);
 }
 function skillPop(u: Unit, name: string) { floats.push({ x: u.x * T + T / 2, y: u.y * T - T * 0.2, text: name, color: '#9fe8ff', t: FLOAT_LIFE }); }
 async function endTurn() {
@@ -1804,7 +1982,7 @@ function renderLog() {
   let part = -1;
   for (const id of story) {
     const sc = SCENES[id];
-    if (sc.chapter !== part) { part = sc.chapter; list.appendChild(el('h3', 'prepHead', esc(sc.chapter === 0 ? '序章' : sc.chapter === 11 ? '告白' : CHAPTERS[sc.chapter - 1]?.title.replace(/\s+/g, '　') ?? `第${sc.chapter}章`))); }
+    if (sc.chapter !== part) { part = sc.chapter; list.appendChild(el('h3', 'prepHead', esc(sc.chapter === 0 ? '序章' : sc.chapter === 11 ? '告白' : sc.chapter === 12 ? '仲間の章' : CHAPTERS[sc.chapter - 1]?.title.replace(/\s+/g, '　') ?? `第${sc.chapter}章`))); }
     list.appendChild(has(id) ? btn(sc.title.replace(/^第\d+章　/, ''), () => replayLog(async () => { await playScene(id); }), 'logItem') : lock());
   }
   const lastRun = clear?.runs[clear.runs.length - 1], lastWed = lastRun?.married ?? [];
@@ -1956,7 +2134,7 @@ function renderPrep() {
   $('campTitle').textContent = `出撃準備　${chapterDef(p.index).title.replace(/\s+/g, '　')}`;
   const body = $('campBody'); body.innerHTML = '';
   const practice = practiceAt(p.index);
-  body.appendChild(el('p', 'hint', practice ? `練習に出撃できるのは${plan.cap}人まで。控えの仲間を育てるのにも使える（経験値は本編の半分）。` : `出撃できるのは${plan.cap}人まで。必ず出撃する仲間は固定で、残り${plan.free}枠を名簿から選ぶ。`));
+  body.appendChild(el('p', 'hint', personalOf(p.index) ? `仲間の章に出撃できるのは${plan.cap}人まで。${castName(personalOf(p.index)!.who)}とルーデウスは必ず出撃する。` : practice ? `練習に出撃できるのは${plan.cap}人まで。控えの仲間を育てるのにも使える（経験値は本編の半分）。` : `出撃できるのは${plan.cap}人まで。必ず出撃する仲間は固定で、残り${plan.free}枠を名簿から選ぶ。`));
   body.appendChild(el('p', 'prepCount', `出撃 <b>${n}</b> / ${plan.cap}`));
   if (plan.fixed.length || plan.fixedOut.length) body.appendChild(el('h3', 'prepHead', '必ず出撃'));
   for (const f of plan.fixed) {
@@ -1984,7 +2162,7 @@ function renderPrep() {
   void su; // 三流派の心得は選択式をやめた（三つとも控えめに効く）
   const row = el('div', 'row prepBtns');
   row.appendChild(btn(`この${n}人で出撃する`, () => { const picks = p.picks; prep = null; if (practice) startPractice(p.index, picks); else start(newChapter(p.index, c.roster, c.bonds, c.difficulty, picks, !!c.hard), true); }, 'primary', !p.picks.length && plan.free > 0));
-  row.appendChild(btn(practice ? '練習の一覧にもどる' : 'キャンプにもどる', () => (practice ? renderPracticePick() : showCamp())));
+  row.appendChild(btn(practice ? (personalOf(p.index) ? '一覧にもどる' : '練習の一覧にもどる') : 'キャンプにもどる', () => (practice ? renderPracticePick() : showCamp())));
   body.appendChild(row);
 }
 
@@ -2043,11 +2221,15 @@ async function paintTerrain() {
   const img = loading ? await Promise.race([loading, new Promise<null>(r => setTimeout(() => r(null), MAP_ART_WAIT))]) : null;
   if (seq !== paintSeq) return; // a newer paint (another chapter, another change) took over
   const changed = changedTiles(chapterDef(S.chapter).map, S.map);
+  // 地形が変わったマスの絵（6章の柵・8章の崩落・9章の城門。render/mapart.ts AFTER_SPECS）。届いていなければコードの描画のまま
+  const afterImg = changed.length && TERRAIN_AFTER_ART && !practiceAt(S.chapter) ? await Promise.race([loadMapArt(TERRAIN_AFTER_ART), new Promise<null>(r => setTimeout(() => r(null), MAP_ART_WAIT))]) : null;
+  if (seq !== paintSeq) return;
+  const after = afterPatches(afterImg, S.chapter + 1, chapterDef(S.chapter).terrainChanges);
   const auto = img && !changed.length ? null : drawAutoTerrain(S.map);
   terrainMs.push(Math.round(performance.now() - t0));
   b.hidden = true;
-  setTerrain(img ? paintedLayer(img, cols(), rows(), RES, auto, changed) : auto!, !!img);
-  if (loading && !img) void loading.then(late => { if (late && seq === paintSeq && auto) setTerrain(paintedLayer(late, cols(), rows(), RES, auto, changed), true); });
+  setTerrain(img ? paintedLayer(img, cols(), rows(), RES, auto, changed, after) : auto!, !!img);
+  if (loading && !img) void loading.then(late => { if (late && seq === paintSeq && auto) setTerrain(paintedLayer(late, cols(), rows(), RES, auto, changed, after), true); });
 }
 /** Shows the 格子 button's state (pressed = grid shown). */
 function syncGridBtn() {
@@ -2172,7 +2354,7 @@ function resumeRecap(d: SaveData): Recap | null {
   if (d.battle) {
     const b = d.battle, ch = chapterDef(b.chapter), drill = !!practiceAt(b.chapter);
     if (!ch) return null;
-    return { where: `${drill ? '練習を再開' : '戦闘を再開'}　${b.turn}ターン目`, title: drill ? `練習　${practiceAt(b.chapter)!.name}` : ch.title, goal: goalText(ch, stageOf(b)),
+    return { where: `${drill ? '練習を再開' : '戦闘を再開'}　${b.turn}ターン目`, title: drill ? (personalOf(b.chapter) ? ch.title : `練習　${practiceAt(b.chapter)!.name}`) : ch.title, goal: goalText(ch, stageOf(b)),
       prev: RECAPS[drill ? d.camp?.cleared ?? 0 : b.chapter] };
   }
   const c = d.camp;
@@ -2207,7 +2389,7 @@ $('btnDefeatTitle').onclick = () => showTitle();
 $('btnDefeatCamp').onclick = () => retreat();
 /** Next chapter: carries the roster (with classic losses), bonds and difficulty. */
 $('btnNext').onclick = goNext;
-$('btnPractice').onclick = () => { if (camp && practiceLeft() > 0) { campMsg(''); renderPracticePick(); } else campMsg('この章間の練習は済んだ。次の章をクリアすると、また練習できる。'); };
+$('btnPractice').onclick = () => { if (camp && (practiceLeft() > 0 || personalsFor(camp).length)) { campMsg(''); renderPracticePick(); } else campMsg('この章間の練習は済んだ。次の章をクリアすると、また練習できる。'); };
 $('btnToTitle').onclick = () => showTitle();
 for (const b of document.querySelectorAll<HTMLButtonElement>('#campTabs button')) b.onclick = () => { campTab = b.dataset.tab as CampTab; campMsg(''); renderCamp(); };
 $('gridBtn').onclick = () => {
@@ -2310,6 +2492,21 @@ requestAnimationFrame(render);
   /** Test helpers: show the first-chapter tutorial now / its current step (-1 = hidden); open the help. */
   /** Test helper: start a free battle (練習) from the camp: index 80…, picks = roster ids (default: the sortie screen's). */
   practice: (index: number, picks?: string[]) => startPractice(index, picks),
+  personal: (who: string, picks?: string[]) => startPersonal(who, picks),
+  /** Test helper: open the action menu of `u` where it stands (to try 二人の技); returns the menu's labels. */
+  menuFor(u: Unit) { sel = u; origin = { x: u.x, y: u.y }; u.mv = 0; openMenu(); return [...$('menu').querySelectorAll('button')].map(b => b.textContent ?? ''); },
+  /** Test helper: apply the chapter's terrain changes due at turn `turn` (and stage `stage`), then repaint the map. */
+  async applyTerrain(turn: number, stage?: number) {
+    if (!S) return [];
+    const ch = chapterDef(S.chapter), out: [number, number][] = [];
+    for (const c of ch.terrainChanges ?? []) if ((c.turn !== undefined && c.turn <= turn) || (c.stage !== undefined && stage !== undefined && c.stage <= stage)) for (const [x, y] of c.tiles) {
+      if (S.units.some(u => onMap(u) && u.x === x && u.y === y)) continue;
+      S.map[y] = S.map[y].slice(0, x) + c.to + S.map[y].slice(x + 1); out.push([x, y]);
+    }
+    await paintTerrain();
+    return out;
+  },
+  personals: () => (camp ? personalsFor(camp).map(p => ({ who: p.who, name: p.name, index: p.index, done: personalDone(camp!, p.who) })) : []),
   tutorial: () => startTutorial(), get tutorialStep() { return tutorialStep(); }, help: (id?: string) => openHelp(id),
   /** Test helpers: the weather / time of day drawn over the map now, the resume recaps shown, the voice blips played. */
   atmosphere: () => (S && inBattle ? atmosphereOf(S) : null), recapLog, get voiceLog() { return [...audio.voiceLog]; },

@@ -5,20 +5,21 @@
     {
       "chapter": 9,
       "counts": {
-        "win": 6,
-        "lose": 5,
+        "win": 5,
+        "lose": 6,
         "timeout": 1
       },
       "winningTurns": [
         13,
-        14,
-        16,
+        17,
+        17,
         18,
-        19,
-        23
+        22
       ],
       "triggeredBattleScenes": [
         "ch9.battle1",
+        "ch9.battle10",
+        "ch9.battle11",
         "ch9.battle2",
         "ch9.battle3",
         "ch9.battle4",
@@ -30,12 +31,12 @@
       ],
       "falls": {
         "cliff": 10,
-        "eris": 1,
-        "perugius": 5,
-        "rudeus": 4,
-        "ruijerd": 1,
         "ghislaine": 3,
-        "zanoba": 2,
+        "perugius": 4,
+        "eris": 2,
+        "zanoba": 3,
+        "rudeus": 5,
+        "ruijerd": 3,
         "paul": 1,
         "sylphiette": 1
       }
@@ -51,16 +52,18 @@
         13,
         14,
         14,
-        14,
+        15,
         15,
         16,
-        17,
-        17,
+        16,
+        18,
         18,
         19
       ],
       "triggeredBattleScenes": [
         "ch10.battle1",
+        "ch10.battle10",
+        "ch10.battle11",
         "ch10.battle2",
         "ch10.battle3",
         "ch10.battle4",
@@ -75,7 +78,7 @@
         "zanoba": 8,
         "cliff": 5,
         "ghislaine": 4,
-        "roxy": 5
+        "roxy": 4
       }
     }
   ],
@@ -85,8 +88,8 @@
       "chapter9": "win",
       "chapter10": "win",
       "turns": [
-        16,
-        12
+        17,
+        15
       ]
     },
     {
@@ -95,7 +98,7 @@
       "chapter10": "win",
       "turns": [
         18,
-        14
+        12
       ]
     },
     {
@@ -104,7 +107,7 @@
       "chapter10": "win",
       "turns": [
         13,
-        10
+        12
       ]
     },
     {

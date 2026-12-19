@@ -152,3 +152,5 @@ export const MAP_ART: Record<string, string> = {
   ch09: 'assets/maps/ch09.webp?v=946302ea',
   ch10: 'assets/maps/ch10.webp?v=3c0b4d19',
 };
+/** 地形が変わったマスの絵（terrain-after：第9章の門の道・第6章の柵の跡・第8章の崩落の岩の3枚の帯）。src/render/mapart.ts が切り出す。 */
+export const TERRAIN_AFTER_ART: string | null = 'assets/maps/terrain-after.webp?v=52b71ad3';

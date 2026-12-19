@@ -143,6 +143,7 @@ export function canWithdraw(u: Unit, id: string): HoldCheck {
   if (it) return canHold(u, it);
   const w = WEAPONS[id];
   if (!w) return { ok: false, full: false, why: '不明な品' };
+  if (w.only && w.only !== u.id) return { ok: false, full: false, why: '専用の品' };
   if (!CLASSES[u.cls].wtypes.includes(w.type as WType)) return { ok: false, full: false, why: '使えない武器種' };
   if (u.wps.length >= WEAPON_SLOTS) return { ok: false, full: true, why: '武器枠がいっぱい' };
   return { ok: true, full: false };

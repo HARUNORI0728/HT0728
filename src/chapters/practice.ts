@@ -6,6 +6,7 @@ import type { Chapter, EnemyAI, EnemyDef, Stats, Tile } from '../data';
 import { ch01 } from './ch01';
 import { ch03 } from './ch03';
 import { ch08 } from './ch08';
+import { PERSONALS, type PersonalDef } from './personal';
 
 /** 練習の章の番号（State.chapter）。80 から。本編（0〜9）・テスト用（90・91）と重ならない。 */
 export const PRACTICE_BASE = 80;
@@ -81,7 +82,13 @@ export const PRACTICES: PracticeDef[] = [
 ];
 
 /** 練習の章（State.chapter の番号から）。練習でなければ undefined。 */
-export const practiceAt = (index: number): PracticeDef | undefined => PRACTICES.find(p => p.index === index);
+/**
+ * 練習の章（State.chapter の番号から）。仲間の章（personal.ts。PersonalDef は who を持つ）も含む：どちらも本編の進行に関わらない戦闘で、
+ * main.ts の練習の扱い（経験値半分・離脱なし・撤退できる・借りた地図）をそのまま使う。練習でなければ undefined。
+ */
+export const practiceAt = (index: number): PracticeDef | PersonalDef | undefined => PRACTICES.find(p => p.index === index) ?? PERSONALS.find(p => p.index === index);
+/** 仲間の章なら、その定義。 */
+export const personalOf = (index: number): PersonalDef | undefined => { const p = practiceAt(index); return p && 'who' in p ? p : undefined; };
 export const isPractice = (index: number) => !!practiceAt(index);
 /** いま選べる練習（その地図の章をクリア済み）。 */
 export const practicesFor = (cleared: number) => PRACTICES.filter(p => cleared >= p.from);

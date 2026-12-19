@@ -65,14 +65,15 @@
   #show { position: fixed; inset: 0; z-index: 40; overflow: hidden; line-height: 1.4; cursor: pointer; font-family: var(--pixel); --acc: var(--gold); --accRgb: 232, 197, 106; }
   #show.boss, #show.lose { --acc: #ff8f80; --accRgb: 255, 120, 100; }
   #show.wed, #show.sup { --acc: var(--rose); --accRgb: 255, 143, 168; }
+  #show.duo { --acc: #ffcf6a; --accRgb: 255, 207, 106; }
   #show .shVeil { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(20, 17, 32, .55), rgba(10, 9, 16, .82) 75%); opacity: 0; transition: opacity .25s; }
   #show.chapter .shVeil { background: radial-gradient(ellipse at 50% 45%, rgba(24, 21, 36, .92), rgba(10, 9, 16, .98) 70%); }
   #show.boss .shVeil { background: linear-gradient(90deg, rgba(40, 8, 8, .25), rgba(30, 8, 10, .7) 55%, rgba(60, 10, 10, .8)); }
   #show.go .shVeil { opacity: 1; }
   #show .shRing { position: absolute; left: 50%; top: 36%; width: min(58vh, 84vw); aspect-ratio: 1; margin-left: calc(min(58vh, 84vw) / -2); margin-top: calc(min(58vh, 84vw) / -2); border-radius: 50%;
     border: 3px solid var(--acc); box-shadow: 0 0 28px 6px rgba(var(--accRgb), .55), inset 0 0 28px 4px rgba(var(--accRgb), .4); opacity: 0; pointer-events: none; }
-  #show.cc.go .shRing, #show.wed.go .shRing, #show.sup.go .shRing { animation: shRing 1.3s ease-out both; }
-  #show.cc.go .shRing.two, #show.wed.go .shRing.two { animation-delay: .28s; }
+  #show.cc.go .shRing, #show.wed.go .shRing, #show.sup.go .shRing, #show.duo.go .shRing { animation: shRing 1.3s ease-out both; }
+  #show.cc.go .shRing.two, #show.wed.go .shRing.two, #show.duo.go .shRing.two { animation-delay: .28s; }
   @keyframes shRing { 0% { opacity: 0; transform: scale(.15); } 20% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
   #show .shPics { position: absolute; left: 0; right: 0; top: 6%; height: 52%; display: flex; justify-content: center; align-items: flex-end; gap: 2%; padding: 0 4%; }
   #show .shPics img { height: 100%; max-width: 46%; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 0 3px rgba(0, 0, 0, .9)) drop-shadow(0 0 18px rgba(var(--accRgb), .45)); opacity: 0; }

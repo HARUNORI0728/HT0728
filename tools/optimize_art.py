@@ -156,10 +156,23 @@ def main():
                 save(shrink(im, (w, round(im.height * w / im.width))), dst, MAP_Q, opaque=True)
             made += 1
         maps[key] = f'assets/maps/{key}{EXT}?v={short_hash(dst)}'
+    # 地形が変わったマスの絵（assets/maps/terrain-after.png。1536x1024、3枚の帯：左＝第9章の開いた門の道、中央＝第6章の
+    # 柵の壊れた跡、右＝第8章の崩れた岩）。切り出しは src/render/mapart.ts の AFTER_SPECS が帯の座標で行うので、縮めずに1枚のまま。
+    after = {}
+    src = os.path.join(SRC_MAPS, 'terrain-after.png')
+    if os.path.exists(src):
+        dst = os.path.join(OUT_MAPS, 'terrain-after' + EXT)
+        if fresh(src, dst):
+            skipped += 1
+        else:
+            with Image.open(src) as im:
+                save(im.convert('RGB'), dst, MAP_Q, opaque=True)
+            made += 1
+        after['terrain-after'] = f'assets/maps/terrain-after{EXT}?v={short_hash(dst)}'
     # a painted map whose source was removed must not stay listed (the game would keep showing it)
     if os.path.isdir(OUT_MAPS):
         for f in os.listdir(OUT_MAPS):
-            if os.path.splitext(f)[0] not in maps:
+            if os.path.splitext(f)[0] not in maps and os.path.splitext(f)[0] not in after:
                 os.remove(os.path.join(OUT_MAPS, f))
 
     lines = [
@@ -187,6 +200,8 @@ def main():
         'export const MAP_ART: Record<string, string> = {',
         *[f"  {k}: '{v}'," for k, v in sorted(maps.items())],
         '};',
+        '/** 地形が変わったマスの絵（terrain-after：第9章の門の道・第6章の柵の跡・第8章の崩落の岩の3枚の帯）。src/render/mapart.ts が切り出す。 */',
+        f"export const TERRAIN_AFTER_ART: string | null = {repr(after['terrain-after']) if after else 'null'};",
         '',
     ]
     text = '\n'.join(lines)

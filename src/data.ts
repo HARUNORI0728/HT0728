@@ -8,10 +8,20 @@ export type MoveType = 'foot' | 'armor' | 'horse' | 'fly' | 'beast';
 export type Team = 'blue' | 'red';
 
 /**
+ * only = 専用（その仲間の id だけが使える。仲間の章の報酬。店に並ばず売れない）。
  * heal = 杖の回復値（staff のみ）。eff = 特効（systems.md §2）：相手がその種類なら威力2倍。
  * 弓は書かなくても fly 特効、光魔術は monster 特効（logic.ts effective()）。
  */
-export interface Weapon { name: string; type: WType; mt: number; hit: number; crit: number; rng: [number, number]; heal?: number; noCrit?: boolean; eff?: ('fly' | 'armor' | 'horse' | 'monster')[] }
+export interface Weapon { name: string; type: WType; mt: number; hit: number; crit: number; rng: [number, number]; heal?: number; noCrit?: boolean; eff?: ('fly' | 'armor' | 'horse' | 'monster')[]; only?: string }
+/**
+ * 装飾（仲間の章の報酬。Unit.acc に1つだけ。本人専用で、売れず、外せない）。数値は戦闘の命中・回避・必殺・威力にそのまま足す。
+ */
+export interface Accessory { name: string; only: string; desc: string; hit?: number; avo?: number; crit?: number; dmg?: number }
+export const ACCESSORIES: Record<string, Accessory> = {
+  windEarring: { name: '風の耳飾り', only: 'sylphiette', desc: '回避+10', avo: 10 },
+  luckBell: { name: '幸運の鈴', only: 'linia', desc: '必殺+10', crit: 10 },
+  lordFang: { name: '森の主の牙飾り', only: 'pursena', desc: '威力+1・命中+5', dmg: 1, hit: 5 },
+};
 /**
  * tier 1 = base class, tier 2 = promoted. wtypes = weapon types the class may use.
  * bonus = stats added on promotion into this class; crit = class crit bonus; gift = weapon granted on promotion
@@ -152,6 +162,12 @@ export const WEAPONS: Record<string, Weapon> = {
   shadeBolt: { name: '残滓の礫', type: 'anima', mt: 5, hit: 85, crit: 0, rng: [1, 2] },
   // オルステッド（10章。前半は敵、後半はゲスト）の仮の武器。数値は仮（ルーデウスを一撃で倒さない程度は章データ側で能力値を調整）。
   dragonPalm: { name: '龍神の掌打', type: 'fang', mt: 10, hit: 95, crit: 0, noCrit: true, rng: [1, 1] },
+  // ---- 仲間の章の報酬（src/chapters/personal.ts。本人専用・売れない。強すぎないよう鋼〜業物のあいだ） ----
+  redSheath: { name: '赤鞘の剣', type: 'sword', mt: 9, hit: 85, crit: 5, rng: [1, 1], only: 'eris' },
+  blueTide: { name: '蒼流の書', type: 'anima', mt: 7, hit: 95, crit: 5, rng: [1, 2], only: 'roxy' },
+  royalRapier: { name: '王家の細剣', type: 'sword', mt: 6, hit: 100, crit: 10, rng: [1, 1], only: 'ariel' },
+  hunterBow: { name: '狩人の長弓', type: 'bow', mt: 9, hit: 90, crit: 5, rng: [2, 2], only: 'sara' },
+  giantAxe: { name: '主なき戦斧', type: 'axe', mt: 12, hit: 70, crit: 0, rng: [1, 1], only: 'zanoba' },
 };
 export const MAGIC: WType[] = ['anima', 'light', 'dark'];
 /** key beats value */
