@@ -390,6 +390,26 @@ export interface EnemyDef {
   retreatAt?: number; unkillable?: true; tag?: string; st?: Stats;
   /** ボスのスキル（SKILLS の id。1〜2個。一般の敵には付けない。systems.md §4）。 */
   skills?: string[];
+  /** ボスの段階変化（HP が at 以下になったとき一度だけ。BossPhase）。 */
+  phase?: BossPhase;
+}
+/**
+ * ボスの段階変化：HP が at（割合。省略時 0.5）以下になった戦闘の直後に一度だけ、会話 bossHalf を流して行動を変える。
+ * rage = 以後の与ダメージ +N／ai・goal = AI を切り替える（砦を出て攻めてくる等）／call = 近くに敵を呼ぶ（EnemyDef の x, y は
+ * ボスからのずれ。空いていなければ近くの空きマス）／blast = 半径 r の味方に dmg（倒れはしない。HP は 1 で止まる）。
+ * 撤退するボス（retreatAt 0.5）は at を 0.75 にする（半分では撤退してしまうため）。
+ */
+export interface BossPhase { at?: number; rage?: number; ai?: EnemyAI; goal?: Tile; call?: EnemyDef[]; blast?: { r: number; dmg: number } }
+/**
+ * 章の仕掛け（行動「仕掛け」。M15）。at のどれかのマスに立った味方が使う。章ごとに一度だけ（State.flags の `dev:<id>`）。
+ * - switch：tiles を地形 to に書き換える（橋を落とす・門を閉じる）。tiles に誰かがいると使えない。
+ * - ward：篝火・結界。以後、center から半径 radius のマスは敵の移動コスト +WARD_COST（入りにくい）。
+ * - beacon：狼煙。次の自軍フェイズの頭に、center から半径 radius の敵に dmg（援護の矢。倒しはしない）。
+ * stage = その段でだけ使える（省略時はどの段でも）。by = その仲間（キャラID）だけが使える。talk = 使った直後の会話（任意）。
+ */
+export interface DeviceDef {
+  id: string; kind: 'switch' | 'ward' | 'beacon'; label: string; at: Tile[]; stage?: number; by?: string;
+  tiles?: Tile[]; to?: string; center?: Tile; radius?: number; dmg?: number; talk?: SceneId;
 }
 /**
  * One line of a conversation. face = 立ち絵の表情（省略時 normal。その表情の絵が無ければ normal）。
@@ -451,6 +471,7 @@ export interface Reinforce { turn: number; units: EnemyDef[]; from?: string }
  * - bossDefeat：ボス boss を倒したとき（撤退・捕縛を含む）。撃破の演出の直後。
  * - firstHeal：仲間 unit が初めて杖で回復したとき。回復の演出の直後。target を付けると、その仲間（キャラID）を回復したときだけ。
  * - stageStart：段 stage が始まったとき（段の切り替えの直後。M8①）。
+ * - bossHalf：ボス boss の段階変化（EnemyDef.phase。HP が半分を切った戦闘の直後）。
  * 同じ戦闘で重なったら firstFight → bossFight の順。話者が盤面にいない（離脱・未出撃）仲間の台詞は飛ばす。
  */
 export type TalkWhen =
@@ -460,7 +481,8 @@ export type TalkWhen =
   | { type: 'bossFight'; boss: string; unit?: string }
   | { type: 'bossDefeat'; boss: string }
   | { type: 'firstHeal'; unit: string; target?: string }
-  | { type: 'stageStart'; stage: number };
+  | { type: 'stageStart'; stage: number }
+  | { type: 'bossHalf'; boss: string };
 /**
  * needs = この全員が盤面にいるときだけ再生する（仲間はキャラID、敵はボスのキャラID）。いなければ場面ごと飛ばす
  * （3章⑦のエリスとロキシーの掛け合い、7章⑥のバラク など）。
@@ -526,6 +548,10 @@ export interface Chapter {
   visits?: VisitDef[];
   /** 副目標（Objective。1〜2個）。 */
   bonus?: Objective[];
+  /** 章の仕掛け（DeviceDef。橋を落とす・篝火・狼煙など）。 */
+  devices?: DeviceDef[];
+  /** 霧・闇（M16）：敵は味方の誰かから range マス以内に入るまで見えない（描かず、情報も出さない）。stage = その段だけ。 */
+  fog?: { range: number; stage?: number };
   /**
    * 会話（場面ID。本文は design/script-*.md → src/script/scenes.ts）。prologue = ニューゲーム時に開幕より前に一度だけ。
    * intro = 開幕（出撃前）、outro = 終幕（勝利後）、interlude = 幕間（終幕のあと、支援会話と拠点の前）。
@@ -541,6 +567,11 @@ export interface Chapter {
   bgm?: { blue?: string; red?: string; boss?: string };
   /** 最終章：クリア後（終幕のあと）にエピローグ → 後日談 → スタッフ表示 → タイトルへ進む。 */
   ending?: true;
+  /**
+   * 地図に重ねる天気・時間帯（見た目だけ。任意）。省略時は src/chapters/atmosphere.ts の章ごとの表（段・ターンで切り替え）。
+   * weather：clear / rain / snow / fog、time：day / dusk / night / dawn / cave。
+   */
+  weather?: 'clear' | 'rain' | 'snow' | 'fog'; time?: 'day' | 'dusk' | 'night' | 'dawn' | 'cave';
 }
 /** Base stats for generic enemies at level 1, plus per-level gains. */
 export const ENEMY_BASE: Record<string, Stats> = {

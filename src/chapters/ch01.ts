@@ -39,8 +39,9 @@ export const ch01: Chapter = {
     { cls: 'archer', lv: 2, x: 14, y: 3, wps: ['ironBow'], ai: 'guard' },
     // ガズ：砦に籠もる。11ターン目からは砦を出て、届く相手に槍を投げてくる。
     // 能力は Lv5 の重騎士とほぼ同じで、魔防と速さだけ少し上げる（山の上からルーデウスの魔術2発で溶けないように）。
+    // 段階変化：HP が半分を切ると砦を捨てて打って出る（戦闘中⑬）。
     { cls: 'knight', lv: 5, x: 13, y: 2, wps: ['javelin'], ai: 'guard', boss: '野盗頭ガズ', defeat: 'captured', aiFrom: { turn: 11, ai: 'hold' },
-      st: { hp: 30, str: 9, mag: 0, skl: 6, spd: 5, lck: 3, def: 10, res: 6 } },
+      st: { hp: 30, str: 9, mag: 0, skl: 6, spd: 5, lck: 3, def: 10, res: 6 }, phase: { ai: 'charge' } },
   ],
   // 前半の増援：2ターン目に川向こうの別働隊（畑を荒らして浅瀬を渡る）、3・5ターン目に北の森から（城壁の切れ目を抜けてくる）、
   // 4ターン目に砦の脇から橋を渡ってくる。target の敵は食料の天幕を狙う（天幕が味方で塞がっているとその場で待つので、
@@ -84,6 +85,10 @@ export const ch01: Chapter = {
       ] },
     ],
   }],
+  // 仕掛け（M15）：前半だけ、橋の西のたもと(8,4)で橋板を外せる（橋が川になり、東から来る野盗は南の浅瀬へ回る）。
+  // 後半の頭に、キャンプの人たちが掛け直す（terrainChanges）。説明は戦闘中⑧。
+  devices: [{ id: 'bridge', kind: 'switch', label: '橋板を外す', at: [[8, 4]], stage: 0, tiles: [[9, 4]], to: 'W' }],
+  terrainChanges: [{ stage: 1, tiles: [[9, 4]], to: 'B' }],
   // 副目標（Chapter.bonus。ふつうの通しプレイの手数を見て、少し頑張れば届く線）
   bonus: [{ type: 'turns', max: 12, gold: 100 }, { type: 'noLoss', gold: 100 }],
   prologue: 'prologue', intro: 'ch1.intro', outro: 'ch1.outro', interlude: 'ch1.interlude',
@@ -100,5 +105,6 @@ export const ch01: Chapter = {
     { scene: 'ch1.battle12', when: { type: 'turn', turn: 11, phase: 'red' }, needs: ['gaz'] },
     { scene: 'ch1.battle6', when: { type: 'bossFight', boss: 'gaz' } },
     { scene: 'ch1.battle7', when: { type: 'bossDefeat', boss: 'gaz' } },
+    { scene: 'ch1.battle13', when: { type: 'bossHalf', boss: 'gaz' } },
   ],
 };

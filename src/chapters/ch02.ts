@@ -43,7 +43,12 @@ export const ch02: Chapter = {
     { cls: 'cavalier', lv: 3, x: 18, y: 7, wps: ['ironLance'], ai: 'charge', prefix: '私兵の' },
     { cls: 'myrmidon', lv: 4, x: 17, y: 9, wps: ['ironSword'], ai: 'hold', prefix: '私兵の', aiFrom: { turn: 4, ai: 'charge' } },
     { cls: 'archer', lv: 3, x: 18, y: 10, wps: ['ironBow'], ai: 'hold', prefix: '私兵の' },
-    { cls: 'mercenary', lv: 7, x: 19, y: 2, wps: ['steelSword'], ai: 'guard', boss: '傭兵隊長ドルガン', defeat: 'retreat' },
+    // 段階変化：HP が半分を切ると、控えの傭兵を2人呼ぶ（戦闘中⑩）。
+    { cls: 'mercenary', lv: 7, x: 19, y: 2, wps: ['steelSword'], ai: 'guard', boss: '傭兵隊長ドルガン', defeat: 'retreat',
+      phase: { call: [
+        { cls: 'mercenary', lv: 4, x: -1, y: 1, wps: ['ironSword'], ai: 'charge', prefix: '傭兵の' },
+        { cls: 'archer', lv: 3, x: -2, y: 0, wps: ['ironBow'], ai: 'charge', prefix: '傭兵の' },
+      ] } },
   ],
   reinforce: [
     { turn: 3, units: [
@@ -57,11 +62,15 @@ export const ch02: Chapter = {
   ],
   // 寄り道の宝箱（M13）：南西の畑の外れ。
   visits: [{ x: 0, y: 13, kind: 'chest', gold: 150 }],
+  // 仕掛け（M15）：西門の砦跡(7,7)で捜索団の灯を掲げると、散っていた団員が戻り、次の自軍フェイズの頭に
+  // 村跡の東半分（(12,7) から4マス）の敵へ矢を射かける（5ダメージ。倒しはしない）。説明は戦闘中⑨。
+  devices: [{ id: 'lamp', kind: 'beacon', label: '捜索団の灯を掲げる', at: [[7, 7]], center: [12, 7], radius: 4, dmg: 5 }],
   // 副目標（Chapter.bonus。ふつうの通しプレイの手数を見て、少し頑張れば届く線）
   bonus: [{ type: 'boss', boss: 'dolgan', gold: 150, label: 'ドルガンを退ける' }, { type: 'noLoss', gold: 100 }],
   intro: 'ch2.intro', outro: 'ch2.outro', interlude: 'ch2.interlude',
   bgm: { blue: 'crisis' }, // 耐久戦：自軍フェイズも追い詰められた曲
   talks: [
+    { scene: 'ch2.battle9', when: { type: 'turn', turn: 1, phase: 'blue' } },
     { scene: 'ch2.battle1', when: { type: 'firstFight', unit: 'paul' } },
     { scene: 'ch2.battle2', when: { type: 'turn', turn: 2, phase: 'blue' } },
     { scene: 'ch2.battle3', when: { type: 'reinforce', wave: 0 } },
@@ -69,6 +78,7 @@ export const ch02: Chapter = {
     { scene: 'ch2.battle5', when: { type: 'reinforce', wave: 1 } },
     { scene: 'ch2.battle6', when: { type: 'bossFight', boss: 'dolgan' } },
     { scene: 'ch2.battle7', when: { type: 'bossDefeat', boss: 'dolgan' } },
+    { scene: 'ch2.battle10', when: { type: 'bossHalf', boss: 'dolgan' } },
     { scene: 'ch2.battle8', when: { type: 'turn', turn: 7, phase: 'blue' } },
   ],
 };

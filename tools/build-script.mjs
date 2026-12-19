@@ -26,7 +26,15 @@
 //   背景：<名前>                          → background (assets/backgrounds/<名前>.png). Before the first line: the scene's
 //                                           (scene.bg); between lines: a cue { bg }. なし = no background (over the map).
 //   一枚絵：<名前>                        → event picture (assets/events/<名前>.png) from here until the next 背景 or the end.
-//   選択：A｜B                            → the player's choice (告白). `#### ▼A` / `#### ▼B` below it start each branch.
+//   選択：A｜B                            → the player's choice. `#### ▼A` / `#### ▼B` below it start each branch.
+//                                           告白: the choice ends the scene. 章間の会話（支援・ふたりの時間・日々・嫁同士）:
+//                                           `#### ▲合流` after the branches = the lines below it follow every branch
+//                                           (they are copied to the end of each branch), so a few lines differ and the
+//                                           scene goes back to one path. At most one 選択 per scene, 2–3 options.
+//   #### ▼A　絆+N[（名前×名前）]           → the branch also adds N support points to a pair, once (the first time the
+//                                           scene is watched; replays from the 記録 / 天幕 add nothing). Pair: written in
+//                                           （…）, else the support conversation's own pair, else (ふたりの時間) ルーデウス×
+//                                           the partner. 日々・嫁同士 must name the pair. N = 1–20. Output: choice.bonds[k].
 // The text is copied exactly as written (only the line break is dropped).
 // The support documents (script-supports-*.md) may be unfinished: a broken scene there is skipped with a warning
 // instead of failing the build (a wrong 演出 name fails everywhere). Missing files are simply not read.
@@ -59,6 +67,7 @@ const FX_WORDS = {};
   }
 }
 const FX_KIND = { mo: '動き', se: '効果音', sc: '画面' };
+const kind_of = s => (/^(meal|gift):/.test(s.id) ? 'bit' : /:(adj|fall)$/.test(s.id) ? 'bark' : 'scene');
 const pairKey = (a, b) => (a < b ? a + '+' + b : b + '+' + a);
 
 const files = readdirSync(SRC_DIR).filter(f => /^script-.*\.md$/.test(f)).sort();
@@ -79,7 +88,8 @@ for (const file of files) {
     if (lenient) { warnings.push(`${at}: ${msg}（この場面は読み飛ばします）`); if (scene) scene.bad = true; }
     else errors.push(`${at}: ${msg}`);
   };
-  const target = () => (branch >= 0 ? scene.choice.branches[branch] : scene.lines);
+  /** Where a line goes: the scene, the current branch, or (after #### ▲合流) the end of every branch. */
+  const target = () => (branch >= 0 ? scene.choice.branches[branch] : branch === -2 ? { push: l => scene.choice.branches.forEach(b => b.push(l)) } : scene.lines);
   readFileSync(path, 'utf8').split(/\r?\n/).forEach((raw, i) => {
     const at = `${path}:${i + 1}`;
     const h2 = raw.match(/^## (.+)$/);
@@ -103,7 +113,7 @@ for (const file of files) {
       else if ((m = label.match(/^支援・(.+?)×(.+?)・([CBAS])$/))) {
         const a = NAME_IDS[m[1]], b = NAME_IDS[m[2]];
         if (!a || !b) { fail(at, `支援会話の名前を読めません: ${label}`); return; }
-        kind = 'support'; id = `${pairKey(a, b)}:${m[3]}`; title = `${m[1]} × ${m[2]}　${m[3]}`;
+        kind = 'support'; id = `${pairKey(a, b)}:${m[3]}`; title = `${m[1]} × ${m[2]}　${m[3]}`; extra = { pair: [a, b] };
         if (supports.some(s => s.id === id && !s.bad)) { fail(at, `支援会話 ${label} が二度出てきます`); return; }
       } else if ((m = label.match(/^嫁同士・(\d+)[\s　]+(.+?)「(.+)」$/))) {
         kind = 'wife';
@@ -169,9 +179,28 @@ for (const file of files) {
     }
     const h4 = raw.match(/^#### (.+)$/);
     if (h4 && scene?.choice) {
-      const opt = h4[1].trim().replace(/^▼/, '');
+      const head = h4[1].trim();
+      if (/^▲?合流$/.test(head)) {
+        if (branch < 0) { fail(at, '#### ▲合流 は選択肢の続き（#### ▼…）のあとに書いてください'); return; }
+        branch = -2; // the shared tail: every following line goes to the end of every branch
+        return;
+      }
+      const hm = head.match(/^▼?(.+?)(?:[\s　]+絆[+＋](\d+)(?:[（(](.+?)×(.+?)[）)])?)?$/);
+      const opt = hm[1].trim();
       const k = scene.choice.options.indexOf(opt);
       if (k < 0) { fail(at, `選択肢「${opt}」は 選択： の行にありません`); return; }
+      if (branch === -2) { fail(at, `#### ▲合流 のあとに選択肢の続き（${opt}）は書けません`); return; }
+      if (hm[2]) {
+        const n = Number(hm[2]);
+        if (!(n >= 1 && n <= 20)) { fail(at, `絆の点数は 1〜20 で書いてください: ${hm[2]}`); return; }
+        let a, b;
+        if (hm[3]) { a = NAME_IDS[hm[3].trim()]; b = NAME_IDS[hm[4].trim()]; if (!a || !b) { fail(at, `絆の組の名前を読めません: ${hm[3]}×${hm[4]}`); return; } }
+        else if (scene.pair) [a, b] = scene.pair;
+        else if (scene.who) [a, b] = ['rudeus', scene.who];
+        else { fail(at, `絆+${n} の組を（名前×名前）で書いてください`); return; }
+        scene.choice.bonds ??= scene.choice.options.map(() => null);
+        scene.choice.bonds[k] = { a, b, n };
+      }
       branch = k;
       return;
     }
@@ -203,6 +232,8 @@ for (const file of files) {
     if (ch) {
       const options = ch[1].split('｜').map(t => t.trim()).filter(Boolean);
       if (options.length < 2) { fail(at, '選択肢は「選択：A｜B」の形で2つ以上書いてください'); return; }
+      if (scene.choice) { fail(at, '選択：は1つの場面に1か所までです'); return; }
+      if (kind_of(scene) === 'bit' || kind_of(scene) === 'bark') { fail(at, '食卓・贈り物・戦闘中のひとことに選択：は書けません'); return; }
       scene.choice = { options, branches: options.map(() => []) };
       return;
     }
@@ -233,12 +264,16 @@ for (const file of files) {
     target().push(line);
   });
 }
+/** A finished scene's problem: support documents drop the scene with a warning, others fail the build. */
+const fail0 = (s, msg) => { if (/script-supports-/.test(s.at)) { warnings.push(`${s.at}: ${msg}（この場面は読み飛ばします）`); s.bad = true; } else errors.push(`${s.at}: ${msg}`); };
 const hasText = s => s.lines.some(l => l.text) || s.choice?.branches.some(b => b.some(l => l.text));
 for (const s of scenes) if (!hasText(s)) errors.push(`${s.id}: 台詞がありません`);
 for (const s of scenes) if (s.choice && s.choice.branches.some(b => !b.some(l => l.text))) errors.push(`${s.id}: 選択肢の続き（#### ▼…）が空です`);
 for (const s of [...dates, ...barks, ...dailies, ...bits]) if (!hasText(s)) errors.push(`${s.at}: 台詞がありません`);
 // キャンプの日々：台詞を話す仲間（CAST にいる人）が、その場面に必要な仲間。
-for (const s of dailies) s.members = [...new Set(s.lines.map(l => NAME_IDS[l.who]).filter(Boolean))];
+for (const s of dailies) s.members = [...new Set([...s.lines, ...(s.choice?.branches.flat() ?? [])].map(l => NAME_IDS[l.who]).filter(Boolean))];
+// 章間の会話の選択：続きが空の選択肢は失敗（告白の場面と同じ扱い）。
+for (const s of [...supports, ...wives, ...dates, ...dailies]) if (s.choice && !s.bad && s.choice.branches.some(b => !b.some(l => l.text))) fail0(s, '選択肢の続き（#### ▼…）が空です');
 dailies.sort((a, b) => a.no - b.no);
 for (const s of [...supports, ...wives]) if (!s.bad && !hasText(s)) { warnings.push(`${s.at}: 台詞がありません（この場面は読み飛ばします）`); s.bad = true; }
 for (const s of scenes) if (s.bgm === undefined && !s.id.startsWith('frag:')) warnings.push(`${s.id}: BGM の指定がありません（直前の曲が続きます）`);
@@ -257,9 +292,12 @@ import type { Line } from '../data';
  * One scene of the screenplay. chapter 0 = 序章, 11 = 告白・後日談・エピローグ. cond = the screenplay's 条件 (for reference;
  * triggers live in the chapter data). bgm = the track the scene starts with ('none' = silence; absent = keep what is
  * playing). bg = the background it starts with ('none' or absent = over the map). Lines with no text are cues (bgm / bg / cg).
- * choice = the player's choice at the end of the lines (告白): branches[k] plays after options[k].
+ * choice = the player's choice at the end of the lines: branches[k] plays after options[k] (a shared tail written after
+ * #### ▲合流 is already copied into every branch). bonds[k] = support points that option adds once (章間の会話).
  */
-export interface Scene { title: string; chapter: number; cond: string; bgm?: string; bg?: string; lines: Line[]; choice?: { options: string[]; branches: Line[][] } }
+export interface ChoiceBond { a: string; b: string; n: number }
+export interface Choice { options: string[]; branches: Line[][]; bonds?: (ChoiceBond | null)[] }
+export interface Scene { title: string; chapter: number; cond: string; bgm?: string; bg?: string; lines: Line[]; choice?: Choice }
 export type SceneId =
 ${scenes.map(s => `  | ${q(s.id)}`).join('\n')};
 /** Scene ids in screenplay order. */

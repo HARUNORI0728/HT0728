@@ -48,7 +48,9 @@ export const ch05: Chapter = {
     wolf(8, 15, 9, 'hold'), golem(8, 17, 9, 'guard'), { ...bird(8, 14, 4, 'guard'), aiFrom: { turn: 6, ai: 'hold' } }, bird(8, 18, 7, 'hold'),
     // 森の主（苔の大鹿。大熊の職で代用）
     // 森の主：前半は泉のほとりの塚から動かない。10Tから泉を離れ、届く相手に角を向ける（戦闘中⑪）。
-    { cls: 'bear', lv: 12, x: 17, y: 4, wps: ['bearClaw'], ai: 'guard', boss: '森の主', aiFrom: { turn: 10, ai: 'hold' } },
+    // 段階変化：HP が半分を切ると、遠吠えで森の狼を2頭呼ぶ（戦闘中⑫）。
+    { cls: 'bear', lv: 12, x: 17, y: 4, wps: ['bearClaw'], ai: 'guard', boss: '森の主', aiFrom: { turn: 10, ai: 'hold' },
+      phase: { call: [wolf(7, -1, 1, 'charge'), wolf(7, 1, 1, 'charge')] } },
   ],
   // 前半の増援：3T 結晶から各1体（戦闘中②）、2T 南の森から野営地へ血の匂いを追う狼（戦闘中⑨）、4T 西の川べりから怪鳥。
   // 天幕を狙う（target）獣は、天幕が塞がっているとその場で待つので、数ターン後に charge へ切り替える。
@@ -80,6 +82,9 @@ export const ch05: Chapter = {
   }],
   // 寄り道の宝箱（M13）：北西の森の隅。持てる者がいなければ銀に換わる。
   visits: [{ x: 0, y: 0, kind: 'chest', item: 'steelBow' }],
+  // 仕掛け（M15）：前半だけ、野営地の焚き火の跡(1,13)(2,13)で篝火を焚ける。以後、天幕のまわり（(3,12) から3マス）は
+  // 敵の移動コスト +1（獣は火を嫌う）。説明は戦闘中⑧。
+  devices: [{ id: 'fire', kind: 'ward', label: '篝火を焚く', at: [[1, 13], [2, 13]], stage: 0, center: [3, 12], radius: 3 }],
   // 副目標（Chapter.bonus。ふつうの通しプレイの手数を見て、少し頑張れば届く線）
   bonus: [{ type: 'turns', max: 13, gold: 200 }, { type: 'noLoss', gold: 150 }],
   intro: 'ch5.intro', outro: 'ch5.outro', interlude: 'ch5.interlude',
@@ -96,5 +101,6 @@ export const ch05: Chapter = {
     { scene: 'ch5.battle11', when:{ type: 'turn', turn: 10, phase: 'red' }, needs: ['forest_lord'] },
     { scene: 'ch5.battle6', when: { type: 'bossFight', boss: 'forest_lord' } },
     { scene: 'ch5.battle7', when: { type: 'bossDefeat', boss: 'forest_lord' } },
+    { scene: 'ch5.battle12', when: { type: 'bossHalf', boss: 'forest_lord' } },
   ],
 };

@@ -53,8 +53,9 @@ export const ch04: Chapter = {
     // 北東の丘の弓兵
     { cls: 'archer', lv: 6, x: 14, y: 2, wps: ['ironBow'], ai: 'hold', prefix: P },
     { cls: 'archer', lv: 6, x: 17, y: 5, wps: ['ironBow'], ai: 'guard', prefix: P },
+    // 段階変化（撤退が HP 半分なので、3/4 を切ったとき）：煙玉を割って、物陰から刺客を2人呼ぶ（戦闘中⑫）。
     { cls: 'myrmidon', lv: 11, x: 13, y: 3, wps: ['ironSword'], ai: 'guard', boss: '北帝オーベール', retreatAt: 0.5, defeat: 'retreat', skills: ['northGod'],
-      aiFrom: { turn: 2, ai: 'charge' } },
+      aiFrom: { turn: 2, ai: 'charge' }, phase: { at: 0.75, call: [sw(5, 1, 1, 'charge'), sw(5, -1, 1, 'charge')] } },
   ],
   reinforce: [
     { turn: 3, units: [ // 礼拝堂の裏（地下の抜け道の出口＝南東の林）から
@@ -87,6 +88,9 @@ export const ch04: Chapter = {
   }],
   // 寄り道の宝箱（M13）：南の畑の農家。
   visits: [{ x: 2, y: 13, kind: 'chest', item: 'rapier' }],
+  // 仕掛け（M15）：礼拝堂の中の裏口の脇(17,10)で裏口を閉ざすと、裏口(18,10)が石壁になる。抜け道から来る刺客（3T・9T）は
+  // 北を回って西の扉へ。どの段でも使える。説明は戦闘中①。
+  devices: [{ id: 'door', kind: 'switch', label: '裏口を閉ざす', at: [[17, 10]], tiles: [[18, 10]], to: 'Z' }],
   // 副目標（Chapter.bonus。ふつうの通しプレイの手数を見て、少し頑張れば届く線）
   bonus: [{ type: 'boss', boss: 'auber', gold: 200, label: 'オーベールを退ける' }, { type: 'visits', kind: 'chest', gold: 100 }],
   intro: 'ch4.intro', outro: 'ch4.outro', interlude: 'ch4.interlude',
@@ -100,6 +104,7 @@ export const ch04: Chapter = {
     { scene: 'ch4.battle10', when: { type: 'reinforce', wave: 1, stage: 1 } },
     { scene: 'ch4.battle5', when: { type: 'bossFight', boss: 'auber' } },
     { scene: 'ch4.battle6', when: { type: 'bossDefeat', boss: 'auber' } },
+    { scene: 'ch4.battle12', when: { type: 'bossHalf', boss: 'auber' } },
     { scene: 'ch4.battle7', when: { type: 'firstFight', unit: 'ariel' } },
   ],
 };

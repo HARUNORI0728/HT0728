@@ -53,10 +53,11 @@ const screen = document.getElementById('camp'), dlg = document.getElementById('d
 const bgm = [], sounds = [];
 const context = createContext({
   document, HTMLElement: Element, galleryMode: true, CHARS: {}, window: {},
-  audio: { sfx(sound) { sounds.push(sound); }, bgm(track) { bgm.push(track); } },
+  audio: { sfx(sound) { sounds.push(sound); }, bgm(track) { bgm.push(track); }, babble() {}, hush() {} },
   idForName: () => null, preloadPortrait() {}, portraitUrl: () => null, eventUrl: () => null,
   linesArt: () => [], artSettled: () => true, whenArt: async () => {},
-  clearMotion() {}, emote() {}, // 会話の演出（src/ui/emote.ts）は、この確認では何もしない
+  clearMotion() {}, emote() {}, emoteQuick: () => false, // 会話の演出（src/ui/emote.ts）は、この確認では何もしない
+  speaks: () => false, voiceFor: () => null, // 台詞の音（src/audio/babble.ts）も鳴らさない
 });
 runInContext(script, context);
 

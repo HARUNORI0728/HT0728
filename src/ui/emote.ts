@@ -60,6 +60,8 @@ export function setEmoteCalm(v: boolean) {
 /** 速度「はやい」のとき true を返す関数（main.ts が渡す）。動きを速回しにする。 */
 let speedFast = () => false;
 export const setEmoteSpeed = (f: () => boolean) => { speedFast = f; };
+/** 速度「はやい」か（台詞の音も速める）。 */
+export const emoteQuick = () => speedFast();
 
 /** テスト用：出した演出の記録（auto = 自動の動き）。 */
 export const emoteLog: { who: string; mo?: string; se?: string; sc?: string; auto?: boolean }[] = [];

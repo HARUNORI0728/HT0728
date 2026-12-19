@@ -52,7 +52,8 @@ export const ch03: Chapter = {
     { cls: 'golem', lv: 4, x: 18, y: 2, wps: ['golemFist'], ai: 'guard', prefix: '' },
     // 大熊：前半は窪地の中心で動かない。10Tから窪地を出て、届く相手に襲いかかる（戦闘中⑩）。
     { cls: 'bear', lv: 9, x: 16, y: 2, wps: ['bearClaw'], ai: 'guard', boss: '残光の大熊', aiFrom: { turn: 10, ai: 'hold' },
-      st: { hp: 50, str: 13, mag: 0, skl: 9, spd: 8, lck: 2, def: 10, res: 7 } }, // 魔術で一気に溶けないよう、HPと魔防を少し厚く
+      st: { hp: 50, str: 13, mag: 0, skl: 9, spd: 8, lck: 2, def: 10, res: 7 }, // 魔術で一気に溶けないよう、HPと魔防を少し厚く
+      phase: { blast: { r: 2, dmg: 4 } } }, // 段階変化：HP が半分を切ると、光を吐く咆哮（2マス以内の味方に4。倒しはしない。戦闘中⑪）
   ],
   // 前半の増援：3T 北の森から（戦闘中④）、2T 南の森から丘の見張り台の裏へ回り込む2頭（戦闘中⑧）、5T 北東の森から。
   reinforce: [
@@ -107,6 +108,7 @@ export const ch03: Chapter = {
     { scene: 'ch3.battle10', when: { type: 'turn', turn: 10, phase: 'red' }, needs: ['residue_bear'] },
     { scene: 'ch3.battle5', when: { type: 'bossFight', boss: 'residue_bear' } },
     { scene: 'ch3.battle6', when: { type: 'bossDefeat', boss: 'residue_bear' } },
+    { scene: 'ch3.battle11', when: { type: 'bossHalf', boss: 'residue_bear' } },
     { scene: 'ch3.battle7', when: { type: 'turn', turn: 4, phase: 'blue' }, needs: ['eris'] },
   ],
 };

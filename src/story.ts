@@ -3,7 +3,7 @@
 import { CAST, type Line, type SupportPair, type SupportRank } from './data';
 import { CANDIDATES, addBond, dist, findPair, marriedTo, onMap, pairKey, type Bonds, type State, type Unit } from './logic';
 import { GIFT_BOND, MEAL_BOND } from './shop';
-import { BATTLE_BARKS, CAMP_LINES, DAILY_TALKS, DATE_TALKS, GIFT_LIKES, SCENES, SUPPORT_SCENES, WIFE_TALKS, type DailyTalk, type DateTalk, type Scene, type SceneId, type WifeTalk } from './script/scenes';
+import { BATTLE_BARKS, CAMP_LINES, DAILY_TALKS, DATE_TALKS, GIFT_LIKES, SCENES, SUPPORT_SCENES, WIFE_TALKS, type Choice, type DailyTalk, type DateTalk, type Scene, type SceneId, type WifeTalk } from './script/scenes';
 
 const nameOf = (id: string) => CAST[id]?.name ?? id;
 /** A scene by id when the screenplay has it (ids of the ending documents are not checked at compile time). */
@@ -26,6 +26,30 @@ export const placeholderTalk = (p: SupportPair): Line[] => [{ who: '', text: `${
 /** The confession scene for a candidate (ルーデウス×候補の S), or undefined. */
 export const confessionScene = (id: string) => sceneById(`confess.${id}`);
 
+// ---------- 章間の会話の選択肢（選択：… / #### ▼…　絆+N） ----------
+
+/** The seen key that records which option was picked in a conversation: `pick:<会話>:<番号>`. */
+export const pickKey = (talk: string, k: number) => `pick:${talk}:${k}`;
+/** The option picked the first time `talk` was watched (from the seen keys), or -1. */
+export function pickedOption(seen: string[], talk: string): number {
+  const head = `pick:${talk}:`, k = seen.find(x => x.startsWith(head));
+  return k ? Number(k.slice(head.length)) : -1;
+}
+/**
+ * The effect of picking option k in a conversation, applied once: the first pick is recorded in `seen` and adds the
+ * option's support points (choice.bonds[k]); later watches (天幕・記録) change nothing. Returns the gain, or null.
+ */
+export function applyChoice(bonds: Bonds, seen: string[], talk: string, choice: Choice | undefined, k: number): { a: string; b: string; added: number } | null {
+  if (!choice || k < 0 || k >= choice.options.length || pickedOption(seen, talk) >= 0) return null;
+  seen.push(pickKey(talk, k));
+  const e = choice.bonds?.[k], p = e ? findPair(e.a, e.b) : undefined;
+  if (!e || !p) return null;
+  return { a: p.a, b: p.b, added: addBond(bonds, p, e.n) };
+}
+/** A choice with lines of absent speakers dropped from its branches (for scripts that skip absent members). */
+const filterChoice = (c: Choice | undefined, keep: (l: Line) => boolean): Choice | undefined =>
+  c && { ...c, branches: c.branches.map(b => b.filter(keep)) };
+
 // ---------- wife conversations (world.md §5.2) ----------
 
 /** Wife conversations that can be watched now: both of a pair married, or (common scripts) enough wives and the right chapter. */
@@ -38,6 +62,12 @@ export function wifeLines(w: WifeTalk, married: string[]): Line[] {
   if (!w.common) return w.scene.lines;
   const unwed = new Set(CANDIDATES.filter(id => !married.includes(id)).map(nameOf));
   return w.scene.lines.filter(l => !unwed.has(l.who));
+}
+/** A wife conversation's choice, with the same lines dropped from its branches as wifeLines. */
+export function wifeChoice(w: WifeTalk, married: string[]): Choice | undefined {
+  if (!w.common) return w.scene.choice;
+  const unwed = new Set(CANDIDATES.filter(id => !married.includes(id)).map(nameOf));
+  return filterChoice(w.scene.choice, l => !unwed.has(l.who));
 }
 
 // ---------- ふたりの時間・戦闘中のひとこと (design/script-romance.md) ----------
@@ -105,6 +135,12 @@ export function dailyLines(d: DailyTalk, present?: string[]): Line[] {
   if (!d.skipAbsent || !present) return d.scene.lines;
   const gone = new Set(d.members.filter(m => !present.includes(m)).map(nameOf));
   return d.scene.lines.filter(l => !gone.has(l.who));
+}
+/** A camp talk's choice, with the same lines dropped from its branches as dailyLines. */
+export function dailyChoice(d: DailyTalk, present?: string[]): Choice | undefined {
+  if (!d.skipAbsent || !present) return d.scene.choice;
+  const gone = new Set(d.members.filter(m => !present.includes(m)).map(nameOf));
+  return filterChoice(d.scene.choice, l => !gone.has(l.who));
 }
 const pick = <T>(xs: T[], rnd: () => number): T | undefined => xs[Math.floor(rnd() * xs.length)];
 /** Support pairs among the given ids (each pair once). */

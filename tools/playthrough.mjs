@@ -316,6 +316,9 @@ function Sim(rnd, log) {
       { const me = att.team === 'blue' ? att : def, foe = me === att ? def : att; pu(me.id).fights++; if (foe.hp <= 0 || foe.retreated) pu(me.id).kills++; }
       const down = [att, def].filter(u => u.hp <= 0 || u.retreated).map(u => L.bossId(u)).filter(Boolean);
       if (down.length) talk(w => w.type === 'bossDefeat' && down.includes(w.boss));
+      // ボスの段階変化（HP が半分を切った戦闘の直後に一度だけ。会話 bossHalf と行動の変化）
+      const shifted = L.bossPhase ? L.bossPhase(s).map(p => L.bossId(p.unit)) : [];
+      if (shifted.length) talk(w => w.type === 'bossHalf' && shifted.includes(w.boss));
       L.gainBonds(s, [att, def]);
       for (const u of [att, def]) if (u.team === 'blue' && u.hp <= 0) {
         const foe = u === att ? def : att;
@@ -401,6 +404,7 @@ function Sim(rnd, log) {
       for (const u of s.units) u.done = false;
       { const o = check(); if (o === 'win' || o === 'lose') { result = o; break; } }
       L.applyTerrainChanges(s, 'turn');
+      L.beaconFire?.(s); // 狼煙（ボットは仕掛けを使わないので、ふつうは何も起きない）
       for (const u of L.alive(s, 'blue')) if (L.terrainAt(s, u.x, u.y).heal && u.hp < u.st.hp) u.hp += Math.min(u.st.hp - u.hp, Math.ceil(u.st.hp * 0.2));
       L.familiarHeal?.(s, 'blue');
       talk(w => w.type === 'turn' && w.turn === s.turn && w.phase === 'blue');

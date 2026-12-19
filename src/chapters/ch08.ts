@@ -41,6 +41,8 @@ export const ch08: Chapter = {
   // 8章（plot.md §2・systems.md §6）：離脱（生存者全員が北の出口から）。ルーデウスが倒れると敗北。迷宮の主は倒さなくてもよい。
   // 出撃9（ルーデウス・イゾルテ・シルフィエット＋6）。最初の敵19（岩人形5・狼6・影4・結晶3・迷宮の主）＋増援最大6（結晶が生きていれば3・6ターン目に各1）。
   title: '第8章　残滓の迷宮',
+  // 闇（M16）：灯りの届く4マスより先の魔物は見えない（描かず、調べられない）。説明は戦闘中①。
+  fog: { range: 4 },
   win: { type: 'escape', tiles: [[11, 0], [12, 0], [13, 0]] }, lose: { units: ['rudeus'] },
   map: MAP,
   // 核の間。シルフィエットは殿として一番後ろ。
@@ -58,7 +60,8 @@ export const ch08: Chapter = {
     golem(11, 19, 4, 'hold'), golem(11, 20, 3, 'hold'), golem(11, 22, 8, 'hold'), shade(11, 19, 6, 'hold'), shade(11, 22, 5, 'hold'),
     wolf(11, 16, 9, 'hold'), wolf(11, 19, 8, 'hold'), wolf(11, 21, 9, 'hold'), wolf(11, 21, 3, 'hold'), shade(11, 20, 9, 'hold'),
     { cls: 'golem', lv: 17, x: 17, y: 3, wps: ['golemFist'], ai: 'guard', boss: '迷宮の主',
-      st: { hp: 52, str: 17, mag: 0, skl: 8, spd: 5, lck: 3, def: 14, res: 6 } },
+      st: { hp: 52, str: 17, mag: 0, skl: 8, spd: 5, lck: 3, def: 14, res: 6 },
+      phase: { blast: { r: 2, dmg: 5 } } }, // 段階変化：HP が半分を切ると、拳で床を砕く（2マス以内の味方に5。倒しはしない。戦闘中⑨）
   ],
   reinforce: [
     { turn: 3, from: 'c1', units: [shade(11, 1, 11, 'hold')] },
@@ -89,6 +92,7 @@ export const ch08: Chapter = {
     { scene: 'ch8.battle4', when: { type: 'turn', turn: 4, phase: 'blue' }, needs: ['sylphiette'], alt: 'ch8.battle8' },
     { scene: 'ch8.battle5', when: { type: 'bossFight', boss: 'labyrinth' } },
     { scene: 'ch8.battle6', when: { type: 'bossDefeat', boss: 'labyrinth' } },
+    { scene: 'ch8.battle9', when: { type: 'bossHalf', boss: 'labyrinth' } },
     { scene: 'ch8.battle7', when: { type: 'turn', turn: 8, phase: 'blue' } },
   ],
 };

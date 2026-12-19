@@ -8,13 +8,14 @@ import {
   DIFFICULTY_NAMES, levelName, POTION_HEAL, addExp, alive, bondStatus, canEscape, canSeize, dangerTiles, linkPartner, objectives, dist, expGain, fight, forecast, gainBonds, goalText, heal, healAmount, healExp, healTargets,
   initBonds, inRange, key, loseCond, makeEnemy, makeUnit, maxRank, newChapter, nextNeed, outcome, pairKey, planEnemy, promote, promoOptions, rankName, rankUp, readyPairs, talksPerClear,
   WEAPON_SLOTS, benchExp, chapterPicks, rosterOf, sCount, sLimit, sortiePlan, spawnReinforcements, staves, stopTiles, terrainAt, threatTiles, tierOf, turnsLeft, unitAt, upgradeState, usable, weaponLabel,
+  beaconFire, bossPhase, devicesAt, devicesFor, useDevice, visibleTo, wardTiles,
   bossId, dueTalks, fightTalks, needsMet, onMap, talkKey, clearSlow, expBoost, familiarHeal, hasSkill, healingWind, skillsOf, shownVisits, visitFlag, visitsFor,
   CANDIDATES, advanceStage, answerConfession, applyAiSwitch, applyTerrainChanges, ensureMarried, isConfession, markedTiles, marriedTo, seizeFlag, stageBgm, stageOf,
   LINK_NAME, effLv, type Bonds, type Difficulty, type SortiePlan, type State, type Unit,
 } from './logic';
 import { confessionScene, endingSequence, placeholderTalk, sceneById, supportScene, wifeLines, wifeTalksAvailable, type EndingCtx } from './story';
-import { adjacentBark, dailyLines, dailyTalksAvailable, dateTalksAvailable, fallBark, wedChapters, wedKey } from './story';
-import { DAILY_TALKS, DATE_TALKS, WIFE_TALKS, type DailyTalk, type DateTalk, type WifeTalk } from './script/scenes';
+import { adjacentBark, applyChoice, dailyChoice, dailyLines, dailyTalksAvailable, dateTalksAvailable, fallBark, wedChapters, wedKey, wifeChoice } from './story';
+import { DAILY_TALKS, DATE_TALKS, WIFE_TALKS, type Choice, type DailyTalk, type DateTalk, type WifeTalk } from './script/scenes';
 import { renderTentCare, validTent, type TentUse } from './ui/tent-ui';
 import { artLog, cueBgm, play, setOnBg, setOnCg } from './ui/dialogue';
 import { BGM_FILES } from './audio-manifest';
@@ -43,6 +44,9 @@ import { moveRoutes } from './logic';
 import { drawRoute } from './render/route';
 import { bondMarks, drawBondBadges, drawBondLines } from './render/bonds';
 import { drawImpact, type Impact } from './render/impact';
+import { atmosphereOf, drawBattleAtmosphere } from './render/atmosphere';
+import { counterRisk } from './ui/forecast-risk';
+import { RECAPS, recapLog, showRecap, type Recap } from './ui/recap';
 import type { Tile } from './data';
 import { mountMapGestures } from './ui/map-gestures';
 
@@ -451,6 +455,13 @@ function render(now = performance.now()) {
         ctx.restore();
       }
       for (const { v, open } of shownVisits(S)) drawVisit(ctx, v.kind, v.x, v.y, open, sec); // 宝箱・檻（M13）
+      for (const k of wardTiles(S) ?? []) tile(k, 'heal', 0.22); // 篝火・結界の届く範囲（M15）
+      for (const d of chapterDef(S.chapter).devices ?? []) for (const [x, y] of d.at) if (devicesAt(S, x, y).includes(d)) { // 仕掛けを使うマス
+        ctx.save(); ctx.translate((x + 0.5) * T, (y + 0.5) * T); ctx.globalAlpha = slow;
+        ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, T * 0.36, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#ffd27a'; ctx.font = `bold ${Math.round(T * 0.34)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('仕', 0, 1);
+        ctx.restore();
+      }
     }
     if (auto && (mode === 'target' || mode === 'heal')) for (const c of auto.cands) if (c !== auto.cands[auto.idx]) tile(key(c.x, c.y), 'move', 0.5);
     if (mode === 'target') for (const t of targets) tile(key(t.x, t.y), 'target', t === picked ? 1 : pulse);
@@ -460,7 +471,7 @@ function render(now = performance.now()) {
     const bonds = inBattle && sel && sel.team === 'blue' && (mode === 'move' || mode === 'menu') ? bondMarks(S, sel) : null;
     if (bonds && sel) drawBondLines(ctx, sel, bonds, sec);
     // units, back to front
-    const shown = S.units.filter(u => (shownHp.get(u.uid) ?? u.hp) > 0 && (!u.left || leaving.has(u.uid)))
+    const shown = S.units.filter(u => (shownHp.get(u.uid) ?? u.hp) > 0 && (!u.left || leaving.has(u.uid)) && visibleTo(S, u))
       .map(u => { const o = offs.get(u.uid); return { u, px: u.x * T + (o?.dx ?? 0), py: u.y * T + (o?.dy ?? 0) }; })
       .sort((a, b) => a.py - b.py);
     for (const { u, px, py } of shown) drawUnit(ctx, u, px, py, u.done && S.phase === 'blue', (shownHp.get(u.uid) ?? u.hp) / u.st.hp);
@@ -469,6 +480,7 @@ function render(now = performance.now()) {
       if (!u || p >= 1) { dying.delete(uid); continue; }
       if (p >= 0) drawDying(ctx, d, u.x * T, u.y * T, p);
     }
+    if (inBattle) drawBattleAtmosphere(ctx, S, { x: cam.x, y: cam.y, w: W, h: H }, now, offs); // 天気・時間帯（見た目だけ）
     if (bonds) drawBondBadges(ctx, bonds, sec);
     // 未開封の宝箱・檻にユニットが立っていると絵が隠れるので、足もとに小さな印を重ねる
     for (const { v, open } of shownVisits(S)) if (!open && unitAt(S, v.x, v.y)) drawVisitBadge(ctx, v.kind, v.x, v.y, sec);
@@ -871,6 +883,7 @@ function openMenu() {
   if (canEscape(S, u)) items.push(['離脱', () => { u.left = true; float(u, '離脱', '#e8c56a'); finish(u); }, 'primary']);
   const vs = visitsFor(S, u);
   for (const v of vs) items.push([(v.kind === 'chest' ? '開ける' : '訪問') + (vs.length > 1 ? `（${v.x},${v.y}）` : ''), () => void doVisit(u, v), 'primary']);
+  for (const d of devicesFor(S, u)) items.push([`仕掛け：${d.label}`, () => void doDevice(u, d), 'primary']);
   if (u.potions > 0 && u.hp < u.st.hp) items.push([`傷薬（残り${u.potions}）`, () => { u.potions--; u.hp = Math.min(u.st.hp, u.hp + POTION_HEAL); float(u, `+${POTION_HEAL}`, '#8fe0a0'); audio.sfx('heal'); finish(u); }]);
   items.push(['待機', () => finish(u)]);
   items.push(['もどる', undoMove, 'back']);
@@ -895,6 +908,17 @@ async function doVisit(u: Unit, v: NonNullable<ReturnType<typeof chapterDef>['vi
   await banner(got.item && (got.to || got.stashed) ? `${shopName(got.item)}を手に入れた${got.stashed ? '（倉庫へ）' : ''}` : got.silver ? `${got.silver}銀を手に入れた` : '空っぽだった', 1100);
   finish(u);
 }
+/** 章の仕掛けを使う（M15。橋を落とす・篝火・狼煙）：地形を描き直す→会話（あれば）→行動終了。 */
+async function doDevice(u: Unit, d: NonNullable<ReturnType<typeof chapterDef>['devices']>[number]) {
+  mode = 'busy'; menu([]); hud();
+  const changed = useDevice(S, u, d);
+  audio.sfx(d.kind === 'beacon' ? 'fxWind' : d.kind === 'ward' ? 'emoSparkle' : 'fxDoor');
+  float(u, d.label, '#e8c56a');
+  if (changed.length) { await paintTerrain(); await follow(changed.map(([x, y]) => ({ x, y }))); }
+  await banner(d.kind === 'switch' ? '地形が変わった！' : d.kind === 'ward' ? '敵がこの一帯に入りにくくなった' : '次の自軍フェイズに援護が来る', 1100);
+  if (d.talk) { await playScene(d.talk, true); mapMusic(); }
+  finish(u);
+}
 function chooseTarget(wid: string, ts: Unit[]) {
   mode = 'target'; curW = wid; targets = ts; picked = null;
   info('<p class="hint">攻撃する相手をタップ。</p>'); menu([['もどる', openMenu, 'back']]);
@@ -906,7 +930,10 @@ function pickTarget(t: Unit) {
   picked = t;
   const row = (k: string, a: string, d: string) => `<div class="n blue">${a}</div><div class="k">${k}</div><div class="n red">${d}</div>`;
   const who = `<div class="n blue fcwho">${faceHtml(u, 'fcface', 'angry')}<span>${u.name}</span></div><div class="k vs">VS</div><div class="n red fcwho">${faceHtml(t, 'fcface')}<span>${t.name}</span></div>`;
-  info(`<div class="fc">${who}${row('HP', `${u.hp}`, `${t.hp}`)}
+  // 危険警告：反撃で倒れうる（risk）／確実に倒れる（sure）なら、自分側を赤く点滅させて一言添える
+  const risk = counterRisk(u, t, f.a, f.d, !!linkPartner(S, u, t));
+  const warn = risk === 'none' ? '' : `<p class="fcRisk ${risk}" role="alert">${risk === 'sure' ? '⚠ 反撃で確実に倒れる（命中100%）' : '⚠ 反撃で倒れる危険'}</p>`;
+  info(`${warn}<div class="fc${risk === 'none' ? '' : ` risk-${risk}`}" data-risk="${risk}">${who}${row('HP', `${u.hp}`, `${t.hp}`)}
     ${row('威力', f.a.dmg + (f.a.double ? ' ×2' : ''), f.d ? f.d.dmg + (f.d.double ? ' ×2' : '') : '—')}
     ${row('命中', f.a.hit + '%', f.d ? f.d.hit + '%' : '—')}${row('必殺', f.a.crit + '%', f.d ? f.d.crit + '%' : '—')}
     ${f.d?.block || f.a.block ? row('', f.d?.block ? `${SKILLS.shieldBlock.name} ${f.d.block}%` : '', f.a.block ? `${SKILLS.shieldBlock.name} ${f.a.block}%` : '') : ''}
@@ -1042,7 +1069,7 @@ async function tapAt(clientX: number, clientY: number) {
   const r = cv.getBoundingClientRect();
   const tx = Math.floor(((clientX - r.left) / r.width * VW + cam.x) / T), ty = Math.floor(((clientY - r.top) / r.height * VH + cam.y) / T);
   if (tx < 0 || ty < 0 || ty >= S.map.length || tx >= S.map[0].length) return;
-  const u = unitAt(S, tx, ty);
+  const u0 = unitAt(S, tx, ty), u = u0 && visibleTo(S, u0) ? u0 : undefined; // 霧の中の敵は調べられない
   if (mode === 'idle') {
     if (u && u.team === 'blue' && !u.done) return selectUnit(u);
     inspect = u ?? null;
@@ -1053,7 +1080,8 @@ async function tapAt(clientX: number, clientY: number) {
       // the tapped tile stays outlined, so on a painted map it is clear which tile of the picture the rules read
       const t = terrainAt(S, tx, ty), block = BLOCKING.includes(S.map[ty][tx]);
       probe = { x: tx, y: ty };
-      info(`<p class="hint">${t.name}　守備+${t.def}　回避+${t.avo}${t.heal ? '　ターン開始時にHP回復' : ''}${t.note ? '　' + t.note : ''}${block ? '（飛行ユニットのみ通れる）' : ''}</p>`);
+      const dv = devicesAt(S, tx, ty).map(d => `<br>仕掛け「${esc(d.label)}」：${d.by ? esc(CHARS[d.by]?.name ?? d.by) : '味方'}がこのマスで選ぶ`).join('');
+      info(`<p class="hint">${t.name}　守備+${t.def}　回避+${t.avo}${t.heal ? '　ターン開始時にHP回復' : ''}${t.note ? '　' + t.note : ''}${block ? '（飛行ユニットのみ通れる）' : ''}${dv}</p>`);
     }
   } else if (mode === 'move') {
     const s = sel!;
@@ -1172,6 +1200,16 @@ async function battle(att: Unit, wid: string, def: Unit) {
   for (const u of retreated) { float(u, '撤退', '#e8c56a'); await sleep(600); leaving.delete(u.uid); }
   const downBoss = [att, def].map(u => (u.hp <= 0 || retreated.includes(u) ? bossId(u) : null)).filter((id): id is string => !!id);
   if (downBoss.length) await runTalks(dueTalks(S, w => w.type === 'bossDefeat' && downBoss.includes(w.boss)));
+  for (const ph of bossPhase(S)) { // ボスの段階変化（HP が半分を切った戦闘の直後に一度だけ）
+    const id = bossId(ph.unit);
+    await runTalks(dueTalks(S, w => w.type === 'bossHalf' && w.boss === id));
+    float(ph.unit, ph.unit.rage ? '怒り' : '本気', '#ff9a8f');
+    for (const c of ph.called) float(c, '増援', '#ff9a8f');
+    for (const b of ph.blasted) float(b.unit, `${b.dmg}`, '#ffffff');
+    if (ph.blasted.length && pace() > 0) { shakeFx = { t0: performance.now(), dur: 420 * pace(), amp: 5 }; audio.sfx('crit'); }
+    if (ph.called.length) await follow(ph.called);
+    await sleep(600);
+  }
   for (const g of gainBonds(S, [att, def])) float(g.partner, g.ready ? '支援会話あり' : `絆+${g.added}`, '#ff8fa8');
   const fallen = [att, def].find(u => u.team === 'blue' && u.hp <= 0);
   if (fallen && !fallen.guest && !loseCond(chapterDef(S.chapter)).units.includes(fallen.id)) {
@@ -1385,7 +1423,8 @@ async function endTurn() {
     if (e.hp <= 0) continue;
     const p = planEnemy(S, e);
     const acts = p.x !== e.x || p.y !== e.y || !!p.target || !!p.heal || !!p.potion;
-    if (acts) {
+    const unseen = !visibleTo(S, e) && !visibleTo(S, { ...e, x: p.x, y: p.y }) && !p.target; // 霧の中で動くだけの敵は追わない
+    if (acts && !unseen) {
       // Keep the actor (start and end) and its target on screen.
       const before = inView(e.x, e.y, 0);
       await follow([e, p, ...(p.target ? [p.target] : []), ...(p.heal ? [p.heal] : [])]);
@@ -1407,6 +1446,8 @@ async function endTurn() {
   if (scrolls()) await panTo(camBefore.x, camBefore.y); // back to where the player was looking
   const changed = applyTerrainChanges(S, 'turn');
   if (changed.length) { await paintTerrain(); await follow(changed.map(([x, y]) => ({ x, y }))); await banner('地形が変わった！', 900); }
+  const volley = beaconFire(S); // 狼煙（M15）：援護の矢
+  if (volley.length) { await follow(volley.map(v => v.unit)); for (const v of volley) float(v.unit, `${v.dmg}`, '#ffffff'); audio.sfx('hit'); await banner('援護の矢が降りそそぐ！', 1100); }
   fortHeal('blue'); save(); hud();
   mapMusic(); audio.sfx('phaseBlue');
   await banner('自軍フェイズ');
@@ -1428,21 +1469,32 @@ async function supportTalks(c: Camp) {
     if (next === 'S' && isConfession(p)) { await confession(c, p); continue; }
     await banner(`支援会話　${castName(p.a)} × ${castName(p.b)}　${next}`, 1100);
     markSeen(supKey(p.a, p.b, next)); playedLog.push(supKey(p.a, p.b, next));
-    await playSupport(p, next);
+    const k = await playSupport(p, next);
     const r = rankUp(c.bonds, p);
+    const gain = applyChoice(c.bonds, seen, supKey(p.a, p.b, next), supportScene(p, next as 'C')?.choice, k); // 選択の効果は次のランクへ
     save();
     if (r) {
       audio.jingle('support');
       if (fast()) await banner(`${castName(p.a)}と${castName(p.b)}の支援ランクが ${r} になった！`, 1300);
       else await showcase({ kind: 'sup', sub: `支援ランクが ${r} になった`, main: `${castName(p.a)}と${castName(p.b)}`, pics: [picOf(p.a, 'smile'), picOf(p.b, 'smile')] }, 1700);
     }
+    if (gain?.added) await banner(`${castName(gain.a)}と${castName(gain.b)}の絆が少し深まった（+${gain.added}）`, 1000);
   }
 }
+/**
+ * 章間の会話（天幕）の選択の効果：初めて見たときだけ選んだ番号を seen に残し、選択肢の絆を足す。記録・鑑賞の再生では呼ばない。
+ */
+async function choiceEffect(talk: string, choice: Choice | undefined, k: number) {
+  if (!camp || !choice) return;
+  const gain = applyChoice(camp.bonds, seen, talk, choice, k);
+  save();
+  if (gain?.added) await banner(`${castName(gain.a)}と${castName(gain.b)}の絆が少し深まった（+${gain.added}）`, 1000);
+}
 /** Plays a support conversation: the screenplay's when written (its own music and background), else data.ts, else a placeholder. */
-async function playSupport(p: SupportPair, rank: string) {
+async function playSupport(p: SupportPair, rank: string): Promise<number> {
   const sc = supportScene(p, rank as 'C');
   sceneMusic(sc?.bgm, supportTrack(p));
-  await play(sc ? sc.lines : placeholderTalk(p), { bg: sc?.bg });
+  return play(sc ? sc.lines : placeholderTalk(p), { bg: sc?.bg, choice: sc?.choice });
 }
 /**
  * 告白（world.md §5.1）：ルーデウス×候補の支援が S に届いた章のクリア後。「応える」→ S・結婚確定（最大3人）。
@@ -1561,9 +1613,10 @@ const unreadWife = () => (camp ? [...availableDailies(), ...wifeTalksAvailable(m
 /** キャンプの日々 watchable now (design/script-camp.md). */
 const availableDailies = (): DailyTalk[] => (camp ? dailyTalksAvailable(camp.roster, camp.cleared) : []);
 /** Plays a camp talk; present = the ids in the roster now (skipAbsent scenes drop the lines of absent members). */
-async function playDaily(d: DailyTalk, present?: string[]) {
+async function playDaily(d: DailyTalk, present?: string[], effect = false) {
   sceneMusic(d.scene.bgm, 'daily');
-  await play(dailyLines(d, present), { bg: d.scene.bg });
+  const choice = dailyChoice(d, present), k = await play(dailyLines(d, present), { bg: d.scene.bg, choice });
+  if (effect) await choiceEffect(d.id, choice, k);
 }
 /** ふたりの時間 watchable now. A partner married before the confession date was recorded counts from this camp. */
 function availableDates(): DateTalk[] {
@@ -1572,9 +1625,10 @@ function availableDates(): DateTalk[] {
   for (const id of wed) if (at[id] === undefined) markSeen(wedKey(id, camp.cleared));
   return dateTalksAvailable(wed, camp.cleared, seen, !!camp.ended);
 }
-async function playDate(d: DateTalk) {
+async function playDate(d: DateTalk, effect = false) {
   sceneMusic(d.scene.bgm, 'romance');
-  await play(d.scene.lines, { bg: d.scene.bg });
+  const k = await play(d.scene.lines, { bg: d.scene.bg, choice: d.scene.choice });
+  if (effect) await choiceEffect(d.id, d.scene.choice, k);
 }
 function renderCamp() {
   for (const b of document.querySelectorAll<HTMLButtonElement>('#campTabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === campTab));
@@ -1696,7 +1750,7 @@ function renderTent() {
   const dailies = availableDailies(), present = c.roster.filter(u => !u.out).map(u => u.id);
   const s1 = section('daily', 'キャンプの日々', dailies.filter(d => !seen.includes(d.id)).length, `${dailies.length} / ${DAILY_TALKS.length}`), l1 = el('div', 'logList');
   l1.appendChild(el('p', 'hint', '天幕のまわりの、にぎやかな毎日。章が進み、仲間が増えると新しい話が見られる。'));
-  for (const d of dailies) l1.appendChild(item(!seen.includes(d.id), `${d.no}「${d.scene.title}」　${d.members.filter(m => m !== 'rudeus' && present.includes(m)).slice(0, 4).map(castName).join('・')}${d.members.length > 5 ? 'ほか' : ''}`, () => playDaily(d, present), d.id));
+  for (const d of dailies) l1.appendChild(item(!seen.includes(d.id), `${d.no}「${d.scene.title}」　${d.members.filter(m => m !== 'rudeus' && present.includes(m)).slice(0, 4).map(castName).join('・')}${d.members.length > 5 ? 'ほか' : ''}`, () => playDaily(d, present, true), d.id));
   s1.appendChild(l1);
   // ふたりの時間：結ばれた相手との短い場面。章が進むと続きが解放される。
   const dates = availableDates();
@@ -1705,7 +1759,7 @@ function renderTent() {
     const all = DATE_TALKS.filter(d => d.who === id), got = all.filter(d => seen.includes(d.id)).length;
     return `${castName(id)} ${got}/${all.length}`;
   }).join('　')}（続きは章が進むと見られる）` : '告白に応えた相手と、ここで二人の時間を過ごせる。'));
-  for (const d of dates) l2.appendChild(item(!seen.includes(d.id), `${castName(d.who)}　${d.no}「${d.scene.title}」`, () => playDate(d), d.id));
+  for (const d of dates) l2.appendChild(item(!seen.includes(d.id), `${castName(d.who)}　${d.no}「${d.scene.title}」`, () => playDate(d, true), d.id));
   s2.appendChild(l2);
   // 嫁どうしの会話
   const list = wifeTalksAvailable(wed, c.cleared);
@@ -1713,7 +1767,8 @@ function renderTent() {
   l3.appendChild(el('p', 'hint', wed.length >= 2 ? '天幕の奥から、にぎやかな声が聞こえる。結婚した相手どうしの会話を見られる。' : `結婚した相手が2人以上になると、ここで嫁どうしの会話を見られる（いまは${wed.length}人）。`));
   for (const w of list) l3.appendChild(item(!seen.includes(w.id), `${w.scene.title}　（${w.common ? wed.map(castName).join('・') : w.members.map(castName).join(' × ')}）`, async () => {
     sceneMusic(w.scene.bgm, 'daily');
-    await play(wifeLines(w, wed), { bg: w.scene.bg });
+    const choice = wifeChoice(w, wed);
+    await choiceEffect(w.id, choice, await play(wifeLines(w, wed), { bg: w.scene.bg, choice }));
   }, w.id));
   if (wed.length >= 2 && !list.length) l3.appendChild(el('p', 'hint', 'いまは見られる会話がない。'));
   s3.appendChild(l3);
@@ -1767,7 +1822,7 @@ function renderLog() {
   sec3.appendChild(l3);
   const sec4 = section('嫁どうしの会話', WIFE_TALKS.filter(w => has(w.id)).length, WIFE_TALKS.length), l4 = el('div', 'logList');
   const wedNow = (w: WifeTalk) => [...new Set([...(camp ? marriedTo(camp.bonds) : lastWed), ...w.members])];
-  for (const w of WIFE_TALKS) l4.appendChild(has(w.id) ? btn(w.scene.title, () => replayLog(async () => { sceneMusic(w.scene.bgm, 'daily'); await play(wifeLines(w, wedNow(w)), { bg: w.scene.bg }); }), 'logItem') : lock());
+  for (const w of WIFE_TALKS) l4.appendChild(has(w.id) ? btn(w.scene.title, () => replayLog(async () => { sceneMusic(w.scene.bgm, 'daily'); await play(wifeLines(w, wedNow(w)), { bg: w.scene.bg, choice: wifeChoice(w, wedNow(w)) }); }), 'logItem') : lock());
   sec4.appendChild(l4);
   // キャンプの日々（離脱した仲間の行は、いまの名簿で飛ばす）
   const secD = section('キャンプの日々', DAILY_TALKS.filter(d => has(d.id)).length, DAILY_TALKS.length), lD = el('div', 'logList');
@@ -2107,6 +2162,23 @@ function resumeSave(d: SaveData) {
   camp = d.camp; seen = d.seen; inBattle = !!d.battle;
   if (d.battle) { d.battle.phase = 'blue'; void start(d.battle, false); }
   else if (camp) showCamp();
+  const r = resumeRecap(d);
+  if (r) void showRecap(r);
+}
+/** 再開時のあらすじ（章・目標・前回の要約。src/ui/recap.ts）。 */
+function resumeRecap(d: SaveData): Recap | null {
+  if (d.battle) {
+    const b = d.battle, ch = chapterDef(b.chapter), drill = !!practiceAt(b.chapter);
+    if (!ch) return null;
+    return { where: `${drill ? '練習を再開' : '戦闘を再開'}　${b.turn}ターン目`, title: drill ? `練習　${practiceAt(b.chapter)!.name}` : ch.title, goal: goalText(ch, stageOf(b)),
+      prev: RECAPS[drill ? d.camp?.cleared ?? 0 : b.chapter] };
+  }
+  const c = d.camp;
+  if (!c) return null;
+  const next = !c.ended && hasChapter(c.next) ? chapterDef(c.next) : null;
+  return { where: next ? 'キャンプ　次は' : 'キャンプ', title: next ? next.title : 'フィットアのキャンプ',
+    goal: c.ended ? '物語はひとまず完結。「記録」や「鑑賞」で振り返れる' : next ? '仲間を整えて、次の章へ出撃する' : '次の章は制作中',
+    prev: RECAPS[c.cleared] };
 }
 $('btnLoad').onclick = () => { const d = load(); if (d) resumeSave(d); };
 mountSaveSlots(load, value => {
@@ -2237,4 +2309,8 @@ requestAnimationFrame(render);
   /** Test helper: start a free battle (練習) from the camp: index 80…, picks = roster ids (default: the sortie screen's). */
   practice: (index: number, picks?: string[]) => startPractice(index, picks),
   tutorial: () => startTutorial(), get tutorialStep() { return tutorialStep(); }, help: (id?: string) => openHelp(id),
+  /** Test helpers: the weather / time of day drawn over the map now, the resume recaps shown, the voice blips played. */
+  atmosphere: () => (S && inBattle ? atmosphereOf(S) : null), recapLog, get voiceLog() { return [...audio.voiceLog]; },
+  /** Test helper: show the attack forecast of u against t (with weapon wid, default the equipped one) as if picked. */
+  previewAttack(u: Unit, t: Unit, wid?: string) { sel = u; mode = 'target'; curW = wid ?? u.wps[u.eq]; targets = [t]; pickTarget(t); return $('info').querySelector('.fc')?.getAttribute('data-risk') ?? null; },
 };

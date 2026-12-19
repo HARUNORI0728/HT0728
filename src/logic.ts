@@ -2,7 +2,7 @@
 import {
   CAST, CHARS, LATE_JOINERS, chapterDef, CLASSES, ENEMY_BASE, FANG_BASE, FANG_MAX, MAGIC, PROMOS, RANKS, RANK_PTS, STAT_KEYS, SUPPORTS, SUPPORT_BONUS, SUPPORT_CAP, SUPPORT_GAIN, SUPPORT_RANGE,
   SKILLS, SKILL_LIMIT, S_LIMIT, S_LIMIT_DEFAULT, TERRAIN, TRIANGLE, WEAPONS, ZOC_COST, moveCost,
-  type AllyDef, type ArtId, type Chapter, type EnemyAI, type EnemyDef, type LoseCond, type Objective, type Reinforce, type Tile, type WinCond, type PromoReq, type Stats, type SupportBonus, type SupportPair, type SupportRank, type TalkEvent, type TalkWhen, type Team, type TerrainChange, type VisitDef, type Weapon,
+  type AllyDef, type ArtId, type BossPhase, type DeviceDef, type Chapter, type EnemyAI, type EnemyDef, type LoseCond, type Objective, type Reinforce, type Tile, type WinCond, type PromoReq, type Stats, type SupportBonus, type SupportPair, type SupportRank, type TalkEvent, type TalkWhen, type Team, type TerrainChange, type VisitDef, type Weapon,
 } from './data';
 import { idForName } from './render/who';
 
@@ -38,6 +38,8 @@ export interface Unit {
   slow?: number;
   /** この行動で動いたマス数（始点からの距離。突撃・狙い澄まし用）。 */
   mv?: number;
+  /** ボスの段階変化（EnemyDef.phase）と、そのあとの与ダメージの上乗せ（BossPhase.rage）。 */
+  phase?: BossPhase; rage?: number;
 }
 /**
  * Bond progress per pair (key = pairKey). rank: 0 = none, 1 = C … 4 = S.
@@ -127,6 +129,7 @@ export function makeEnemy(e: EnemyDef, uid: number, hardIndex?: number): Unit {
   if (e.unkillable) u.unkillable = true;
   if (e.tag) u.tag = e.tag;
   if (e.skills?.length) u.skills = [...e.skills];
+  if (e.phase) u.phase = clone(e.phase);
   return u;
 }
 
@@ -283,6 +286,7 @@ export function reachable(s: State, u: Unit, mov = moveOf(u), ignoreUnits = fals
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) zoc.add(key(o.x + dx, o.y + dy));
   }
   const start = key(u.x, u.y);
+  const ward = u.team === 'red' ? wardTiles(s) : null; // 篝火・結界（DeviceDef ward）：敵だけ入りにくい
   while (open.length) {
     open.sort((a, b) => a[2] - b[2]);
     const [x, y, c] = open.shift()!;
@@ -293,7 +297,7 @@ export function reachable(s: State, u: Unit, mov = moveOf(u), ignoreUnits = fals
       if (ny < 0 || ny >= H || nx < 0 || nx >= W) continue;
       const other = unitAt(s, nx, ny);
       if (!ignoreUnits && other && other.team !== u.team) continue;
-      const nc = c + moveCostFor(u, s.map[ny][nx]) + extra;
+      const nc = c + moveCostFor(u, s.map[ny][nx]) + extra + (ward?.has(key(nx, ny)) ? WARD_COST : 0);
       if (nc > mov || nc >= (cost.get(key(nx, ny)) ?? Infinity)) continue;
       cost.set(key(nx, ny), nc); prev.set(key(nx, ny), key(x, y)); open.push([nx, ny, nc]);
     }
@@ -386,7 +390,7 @@ export function threatTiles(s: State, u: Unit, stops = stopTiles(s, u)) {
 export function dangerTiles(s: State, team: Team = 'red') {
   const out = new Set<string>();
   for (const u of alive(s, team)) {
-    if (u.retreated) continue;
+    if (u.retreated || !visibleTo(s, u)) continue; // 霧の中の敵は情報を出さない
     const st = u.ai === 'guard' ? new Set([key(u.x, u.y)]) : stopTiles(s, u);
     for (const k of threatTiles(s, u, st)) out.add(k);
   }
@@ -434,6 +438,7 @@ function side(s: State, att: Unit, w: Weapon, def: Unit, dw: Weapon | null, init
   if (init && mv === 0 && A.includes('aim') && on('aim')) hitB += 15;
   if (magic && A.includes('muei')) spdB += 2;
   if (royalNear(s, att)) hitB += 5;
+  if (att.rage) dmgB += att.rage; // ボスの段階変化（BossPhase.rage）
   if (alive(s, def.team).some(e => { const p = e.uid === def.uid ? def : e; return dist(p, att) === 1 && hasSkill(p, 'kingAura'); })) hitB -= 10;
   // 上級職の職業スキル（systems.md §4「上級職の職業スキル」）
   if (magic && A.includes('arcaneFocus') && on('arcaneFocus')) hitB += 10;
@@ -970,6 +975,113 @@ export function visitsFor(s: State, u: Unit): VisitDef[] {
   const pick = hasSkill(u, 'lockpick');
   return (curChapter(s).visits ?? []).filter(v => !visitDone(s, v) && !visitLost(s, v) &&
     (dist(u, v) === 0 || (v.kind === 'chest' && pick && dist(u, v) === 1)));
+}
+
+// ---------- 章の仕掛け（M15。DeviceDef）・霧（M16）・ボスの段階変化（BossPhase） ----------
+/** 篝火・結界の中で敵の移動コストに足す値。 */
+export const WARD_COST = 1;
+/** 使ったかの印（State.flags。値は使ったターン）。狼煙は放ったあと `devfire:<id>` も立つ。 */
+export const deviceFlag = (d: DeviceDef) => `dev:${d.id}`;
+export const deviceUsed = (s: State, d: DeviceDef) => !!s.flags[deviceFlag(d)];
+const within = (c: Tile, r: number, x: number, y: number) => Math.abs(c[0] - x) + Math.abs(c[1] - y) <= r;
+/** いま効いている篝火・結界のマス（敵の移動コスト +WARD_COST）。 */
+export function wardTiles(s: State): Set<string> | null {
+  const ds = chapterDef(s.chapter)?.devices;
+  if (!ds) return null;
+  let out: Set<string> | null = null;
+  for (const d of ds) {
+    if (d.kind !== 'ward' || !d.center || !deviceUsed(s, d)) continue;
+    const r = d.radius ?? 2, [cx, cy] = d.center;
+    out ??= new Set();
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.abs(dx) + Math.abs(dy) <= r) out.add(key(cx + dx, cy + dy));
+  }
+  return out;
+}
+/** `u` がいまの位置で使える仕掛け（味方だけ。段の指定・使用済み・切り替えるマスに誰かいる、を除く）。 */
+export function devicesFor(s: State, u: Unit): DeviceDef[] {
+  if (u.team !== 'blue' || !onMap(u)) return [];
+  return (curChapter(s).devices ?? []).filter(d => !deviceUsed(s, d) && (d.stage === undefined || d.stage === stageOf(s)) && (!d.by || d.by === u.id)
+    && d.at.some(([x, y]) => x === u.x && y === u.y) && !(d.kind === 'switch' && (d.tiles ?? []).some(([x, y]) => unitAt(s, x, y))));
+}
+/** まだ使える仕掛けのうち、マス (x, y) で使うもの（盤面の印と、マスを調べたときの説明）。 */
+export function devicesAt(s: State, x: number, y: number): DeviceDef[] {
+  return (curChapter(s).devices ?? []).filter(d => !deviceUsed(s, d) && (d.stage === undefined || d.stage === stageOf(s)) && d.at.some(([ax, ay]) => ax === x && ay === y));
+}
+/** 仕掛けを使う。切り替えた地形のマスを返す（switch。ほかは空）。 */
+export function useDevice(s: State, u: Unit, d: DeviceDef): Tile[] {
+  if (!devicesFor(s, u).includes(d)) return [];
+  s.flags[deviceFlag(d)] = s.turn;
+  const out: Tile[] = [];
+  if (d.kind === 'switch' && d.to) for (const [x, y] of d.tiles ?? []) {
+    if (s.map[y]?.[x] === undefined || s.map[y][x] === d.to) continue;
+    s.map[y] = s.map[y].slice(0, x) + d.to + s.map[y].slice(x + 1);
+    out.push([x, y]);
+  }
+  return out;
+}
+/**
+ * 狼煙（beacon）：使ったターンより後の自軍フェイズの頭に一度だけ、center から半径 radius の敵に dmg（HP は 1 で止まる）。
+ * 自軍フェイズの開始時（地形の変化のあと）に呼ぶ。当たった敵と減ったHPを返す。
+ */
+export function beaconFire(s: State): { unit: Unit; dmg: number }[] {
+  const out: { unit: Unit; dmg: number }[] = [];
+  for (const d of curChapter(s).devices ?? []) {
+    const used = s.flags[deviceFlag(d)];
+    if (d.kind !== 'beacon' || !d.center || typeof used !== 'number' || s.turn <= used || s.flags[`devfire:${d.id}`]) continue;
+    s.flags[`devfire:${d.id}`] = true;
+    for (const e of alive(s, 'red')) {
+      if (!within(d.center, d.radius ?? 3, e.x, e.y)) continue;
+      const dmg = Math.max(0, Math.min(d.dmg ?? 5, e.hp - 1));
+      if (dmg) { e.hp -= dmg; out.push({ unit: e, dmg }); }
+    }
+  }
+  return out;
+}
+/** 霧（Chapter.fog）がいまの段で効いているか。 */
+export function fogOn(s: State): boolean {
+  const f = chapterDef(s.chapter)?.fog;
+  return !!f && (f.stage === undefined || f.stage === stageOf(s));
+}
+/** 霧の中で `u` が自軍から見えるか（味方・霧のない章は常に見える。敵は味方の誰かから fog.range マス以内）。 */
+export function visibleTo(s: State, u: Unit): boolean {
+  if (u.team === 'blue' || !fogOn(s)) return true;
+  const r = chapterDef(s.chapter).fog!.range;
+  return s.units.some(b => b.team === 'blue' && onMap(b) && dist(b, u) <= r);
+}
+
+export interface PhaseShift { unit: Unit; called: Unit[]; blasted: { unit: Unit; dmg: number }[] }
+/** 段階変化の済みの印（State.flags。ボスのキャラID ごと）。 */
+export const phaseFlag = (u: Unit) => `phase:${bossId(u) ?? u.uid}`;
+/**
+ * ボスの段階変化（BossPhase）：HP が at 以下になったボス（撃破・撤退したものは除く）について、一度だけ行動を変える。
+ * 戦闘のたびに（撃破の会話のあと）呼び、返ったボスの会話 bossHalf を流す。
+ */
+export function bossPhase(s: State): PhaseShift[] {
+  const out: PhaseShift[] = [];
+  for (const u of alive(s, 'red')) {
+    const ph = u.phase;
+    if (!ph || !u.boss || u.retreated || s.flags[phaseFlag(u)] || u.hp > u.st.hp * (ph.at ?? 0.5)) continue;
+    s.flags[phaseFlag(u)] = true;
+    if (ph.rage) u.rage = (u.rage ?? 0) + ph.rage;
+    if (ph.ai) { u.ai = ph.ai; delete u.aiFrom; }
+    if (ph.goal) u.goal = [...ph.goal] as Tile;
+    const called: Unit[] = [];
+    let uid = Math.max(0, ...s.units.map(v => v.uid)) + 1;
+    for (const e of ph.call ?? []) {
+      const c = makeEnemy({ ...e, x: u.x + e.x, y: u.y + e.y }, uid++, s.hard ? s.chapter : undefined);
+      [c.x, c.y] = freeTileNear(s, u.x + e.x, u.y + e.y, c);
+      if (unitAt(s, c.x, c.y)) continue; // 空きが無い
+      s.units.push(c); called.push(c);
+    }
+    const blasted: { unit: Unit; dmg: number }[] = [];
+    if (ph.blast) for (const b of alive(s, 'blue')) {
+      if (dist(b, u) > ph.blast.r) continue;
+      const dmg = Math.max(0, Math.min(ph.blast.dmg, b.hp - 1));
+      if (dmg) { b.hp -= dmg; blasted.push({ unit: b, dmg }); }
+    }
+    out.push({ unit: u, called, blasted });
+  }
+  return out;
 }
 
 // ---------- 副目標（章の評価。Chapter.bonus） ----------

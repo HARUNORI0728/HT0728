@@ -54,7 +54,8 @@ export const ch07: Chapter = {
     { cls: 'mercenary', lv: 15, x: 11, y: 7, wps: ['steelSword'], ai: 'guard',
       // 頭目は打たれ強いが鈍い（ルーデウスを一度の戦闘で倒しきらない程度に力と速さを抑える）
       st: { hp: 60, str: 13, mag: 0, skl: 12, spd: 9, lck: 5, def: 13, res: 9 }, boss: '密猟団の頭目バラク', defeat: 'captured',
-      aiFrom: { turn: 7, ai: 'target', goal: DOCK } },
+      // 段階変化：HP が半分を切ると、指笛で猟犬を2頭呼ぶ（戦闘中⑯）。
+      aiFrom: { turn: 7, ai: 'target', goal: DOCK }, phase: { call: [hound(9, 1, 0, 'charge'), hound(9, 0, 1, 'charge')] } },
   ],
   reinforce: [
     { turn: 4, units: [hound(11, 8, 14, 'charge'), hound(11, 9, 14, 'charge'), hound(11, 10, 14, 'charge')] },
@@ -76,6 +77,9 @@ export const ch07: Chapter = {
       { turn: 11, units: [lance(11, 13, 0, 'charge'), mage(11, 12, 1, 'hold')] },    // 北の獣道から、遅れてきた見張り
     ],
   }],
+  // 仕掛け（M15）：前半だけ、木道の手前の浅瀬(16,11)(16,12)で木道を落とせる（(17,11)(17,12)が川になる）。
+  // バラクの逃げ道は北の浅瀬を回る遠回りになる（約1ターン遅れる）。説明は戦闘中⑮。
+  devices: [{ id: 'walk', kind: 'switch', label: '木道を落とす', at: [[16, 11], [16, 12]], stage: 0, tiles: [[17, 11], [17, 12]], to: 'W' }],
   // 檻3つ（M13の訪問マス。地形は家屋のまま、檻の絵を重ねる）。訪問すると子どもを助ける短い会話と、奪われた荷（銀・傷薬）。
   visits: [
     { x: 9, y: 5, kind: 'village', gold: 200, talk: 'ch7.battle8', needs: ['linia'], alt: 'ch7.battle13' },
@@ -86,6 +90,7 @@ export const ch07: Chapter = {
   bonus: [{ type: 'visits', kind: 'village', gold: 200, label: '檻の子どもを全員助ける{n}' }, { type: 'turns', max: 12, gold: 200 }],
   intro: 'ch7.intro', outro: 'ch7.outro', interlude: 'ch7.interlude',
   talks: [
+    { scene: 'ch7.battle15', when: { type: 'turn', turn: 1, phase: 'blue' } },
     { scene: 'ch7.battle1', when: { type: 'firstFight', unit: 'linia' } },
     { scene: 'ch7.battle2', when: { type: 'firstFight', unit: 'pursena' } },
     { scene: 'ch7.battle3', when: { type: 'turn', turn: 3, phase: 'blue' } },
@@ -93,6 +98,7 @@ export const ch07: Chapter = {
     { scene: 'ch7.battle5', when: { type: 'bossFight', boss: 'barak' } },
     { scene: 'ch7.battle6', when: { type: 'turn', turn: 7, phase: 'red' }, needs: ['barak'] },
     { scene: 'ch7.battle7', when: { type: 'bossDefeat', boss: 'barak' } },
+    { scene: 'ch7.battle16', when: { type: 'bossHalf', boss: 'barak' } },
     { scene: 'ch7.battle11', when: { type: 'stageStart', stage: 1 } },
     { scene: 'ch7.battle12', when: { type: 'reinforce', wave: 1, stage: 1 } },
   ],

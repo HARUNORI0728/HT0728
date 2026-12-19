@@ -7,7 +7,8 @@ import { artSettled, bgUrl, eventUrl, fallbackGradient, idForName, portraitFaile
 import { linesArt } from '../render/prefetch';
 import { audio } from '../audio/engine';
 import { createDialogueLog } from './dialogue-log';
-import { clearMotion, emote } from './emote';
+import { clearMotion, emote, emoteQuick } from './emote';
+import { speaks, voiceFor } from '../audio/babble';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const fast = () => !!(window as any).__fast;
@@ -102,6 +103,7 @@ export function play(lines: Line[], opts: PlayOpts = {}): Promise<number> {
     };
     const end = () => {
       history.dispose();
+      audio.hush();
       d.hidden = true; d.onclick = null; $('dlgSkip').onclick = null; d.classList.remove('mono');
       setBg(undefined); setCg(null); pick.hidden = true; d.classList.remove('choosing');
       done(chosen);
@@ -167,6 +169,9 @@ export function play(lines: Line[], opts: PlayOpts = {}): Promise<number> {
       face.hidden = !c;
       if (c) drawPortrait(face, { ...c, team: 'blue' });
       text.textContent = l.text;
+      // 声の代わりの台詞音（話者ごとの「ぽぽぽ」）。地の文・心の声は鳴らさない。次の台詞で前の音は止まる。
+      if (!fast() && speaks(l.who, l.text) && !thought) audio.babble(l.who, l.text, voiceFor(id ?? idForName(l.who), box.classList.contains('foe')), emoteQuick());
+      else audio.hush();
       history.record(name.hidden ? '' : l.who, l.text);
       if (mono) { text.classList.remove('fadein'); void text.offsetWidth; text.classList.add('fadein'); }
       if (fast()) show();

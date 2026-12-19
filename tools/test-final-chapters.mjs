@@ -61,6 +61,8 @@ function simulate(index, party, rnd, dedicatedFirst=false, bonds) {
     for(const a of [u,v]){
       if(a.hp<=0 || a.retreated) talk(w=>w.type==='bossDefeat' && w.boss===L.bossId(a));
     }
+    const shifted=L.bossPhase(s).map(p=>L.bossId(p.unit)); // ボスの段階変化（HP が半分を切ったとき）
+    if(shifted.length) talk(w=>w.type==='bossHalf' && shifted.includes(w.boss));
   };
   const fort=team=>{
     for(const u of L.alive(s,team)) if (L.terrainAt(s,u.x,u.y).heal) u.hp=Math.min(u.st.hp,u.hp+Math.ceil(u.st.hp*.2));

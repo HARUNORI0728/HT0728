@@ -43,7 +43,8 @@ export const ch06: Chapter = {
     smerc(9, 7, 2, 'target'), merc(9, 9, 3, 'target'), lance(9, 4, 3, 'target'), lance(9, 12, 3, 'hold'),
     archer(9, 13, 0, 'hold'), archer(8, 5, 0, 'hold'), mage(9, 10, 0, 'hold'), healer(9, 12, 1, 'hold'),
     { cls: 'mercenary', lv: 12, x: 5, y: 2, wps: ['steelSword'], ai: 'hold', boss: '傭兵隊長ドルガン', defeat: 'retreat' },
-    { cls: 'mercenary', lv: 14, x: 11, y: 1, wps: ['steelSword'], ai: 'hold', boss: '傭兵団長ヴェラ', aiFrom: { turn: 10, ai: 'charge' } },
+    // 段階変化：HP が半分を切ると本気になる（以後の与ダメージ +2。戦闘中⑩）。
+    { cls: 'mercenary', lv: 14, x: 11, y: 1, wps: ['steelSword'], ai: 'hold', boss: '傭兵団長ヴェラ', aiFrom: { turn: 10, ai: 'charge' }, phase: { rage: 2 } },
     // 川向こう（東）
     cav(8, 19, 7, 'target'), cav(9, 20, 10, 'target'), lance(8, 19, 5, 'charge'), smerc(10, 18, 8, 'hold'), archer(8, 20, 8, 'hold'),
     // 西の街道
@@ -58,6 +59,8 @@ export const ch06: Chapter = {
     ] },
   ],
   terrainChanges: [{ turn: 7, tiles: [[13, 11], [13, 12]], to: 'U' }],
+  // 仕掛け（M15）：クリフが食糧庫の脇(8,12)(10,12)で結界の杭を打つと、食糧庫のまわり（2マス）は敵の移動コスト +1。説明は戦闘中⑨。
+  devices: [{ id: 'ward', kind: 'ward', label: '結界の杭を打つ', at: [[8, 12], [10, 12]], by: 'cliff', center: STORE, radius: 2 }],
   // 寄り道の宝箱（M13）：南西の森。守りの輪から離れることになる。
   visits: [{ x: 0, y: 13, kind: 'chest', gold: 250 }],
   // 副目標（Chapter.bonus。ふつうの通しプレイの手数を見て、少し頑張れば届く線）
@@ -65,6 +68,7 @@ export const ch06: Chapter = {
   intro: 'ch6.intro', outro: 'ch6.outro', interlude: 'ch6.interlude',
   bgm: { blue: 'crisis' },
   talks: [
+    { scene: 'ch6.battle9', when: { type: 'turn', turn: 1, phase: 'blue' } },
     { scene: 'ch6.battle1', when: { type: 'firstFight', unit: 'zanoba' } },
     { scene: 'ch6.battle2', when: { type: 'firstFight', unit: 'cliff' } },
     { scene: 'ch6.battle3', when: { type: 'bossFight', boss: 'dolgan' } },
@@ -73,5 +77,6 @@ export const ch06: Chapter = {
     { scene: 'ch6.battle6', when: { type: 'bossDefeat', boss: 'auber' } },
     { scene: 'ch6.battle7', when: { type: 'bossFight', boss: 'mercboss' } },
     { scene: 'ch6.battle8', when: { type: 'bossDefeat', boss: 'dolgan' } },
+    { scene: 'ch6.battle10', when: { type: 'bossHalf', boss: 'mercboss' } },
   ],
 };

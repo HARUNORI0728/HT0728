@@ -6,9 +6,12 @@ import type { Line } from '../data';
  * One scene of the screenplay. chapter 0 = 序章, 11 = 告白・後日談・エピローグ. cond = the screenplay's 条件 (for reference;
  * triggers live in the chapter data). bgm = the track the scene starts with ('none' = silence; absent = keep what is
  * playing). bg = the background it starts with ('none' or absent = over the map). Lines with no text are cues (bgm / bg / cg).
- * choice = the player's choice at the end of the lines (告白): branches[k] plays after options[k].
+ * choice = the player's choice at the end of the lines: branches[k] plays after options[k] (a shared tail written after
+ * #### ▲合流 is already copied into every branch). bonds[k] = support points that option adds once (章間の会話).
  */
-export interface Scene { title: string; chapter: number; cond: string; bgm?: string; bg?: string; lines: Line[]; choice?: { options: string[]; branches: Line[][] } }
+export interface ChoiceBond { a: string; b: string; n: number }
+export interface Choice { options: string[]; branches: Line[][]; bonds?: (ChoiceBond | null)[] }
+export interface Scene { title: string; chapter: number; cond: string; bgm?: string; bg?: string; lines: Line[]; choice?: Choice }
 export type SceneId =
   | "prologue"
   | "ch1.intro"
@@ -24,6 +27,7 @@ export type SceneId =
   | "ch1.battle10"
   | "ch1.battle11"
   | "ch1.battle12"
+  | "ch1.battle13"
   | "ch1.outro"
   | "ch1.interlude"
   | "ch2.intro"
@@ -35,6 +39,8 @@ export type SceneId =
   | "ch2.battle6"
   | "ch2.battle7"
   | "ch2.battle8"
+  | "ch2.battle9"
+  | "ch2.battle10"
   | "ch2.outro"
   | "ch2.interlude"
   | "ch3.intro"
@@ -48,6 +54,7 @@ export type SceneId =
   | "ch3.battle8"
   | "ch3.battle9"
   | "ch3.battle10"
+  | "ch3.battle11"
   | "ch3.outro"
   | "ch3.interlude"
   | "ch4.intro"
@@ -62,6 +69,7 @@ export type SceneId =
   | "ch4.battle9"
   | "ch4.battle10"
   | "ch4.battle11"
+  | "ch4.battle12"
   | "ch4.outro"
   | "ch4.interlude"
   | "ch5.intro"
@@ -76,6 +84,7 @@ export type SceneId =
   | "ch5.battle9"
   | "ch5.battle10"
   | "ch5.battle11"
+  | "ch5.battle12"
   | "ch5.outro"
   | "ch5.interlude"
   | "ch6.intro"
@@ -87,6 +96,8 @@ export type SceneId =
   | "ch6.battle6"
   | "ch6.battle7"
   | "ch6.battle8"
+  | "ch6.battle9"
+  | "ch6.battle10"
   | "ch6.outro"
   | "ch6.interlude"
   | "ch7.intro"
@@ -104,6 +115,8 @@ export type SceneId =
   | "ch7.battle12"
   | "ch7.battle13"
   | "ch7.battle14"
+  | "ch7.battle15"
+  | "ch7.battle16"
   | "ch7.outro"
   | "ch7.interlude"
   | "ch8.intro"
@@ -115,6 +128,7 @@ export type SceneId =
   | "ch8.battle6"
   | "ch8.battle7"
   | "ch8.battle8"
+  | "ch8.battle9"
   | "ch8.outro"
   | "ch8.interlude"
   | "ch9.intro"
@@ -127,6 +141,8 @@ export type SceneId =
   | "ch9.battle6"
   | "ch9.battle7"
   | "ch9.battle8"
+  | "ch9.battle10"
+  | "ch9.battle11"
   | "ch9.outro"
   | "ch9.interlude"
   | "ch10.intro"
@@ -139,6 +155,8 @@ export type SceneId =
   | "ch10.battle6"
   | "ch10.battle7"
   | "ch10.battle8"
+  | "ch10.battle10"
+  | "ch10.battle11"
   | "ch10.outro"
   | "confess.sylphiette"
   | "confess.roxy"
@@ -183,7 +201,7 @@ export type SceneId =
   | "frag:差し込み・ただひとり・アリエル"
   | "frag:差し込み・三人の取り決め";
 /** Scene ids in screenplay order. */
-export const SCENE_ORDER: SceneId[] = ["prologue", "ch1.intro", "ch1.battle1", "ch1.battle2", "ch1.battle3", "ch1.battle4", "ch1.battle5", "ch1.battle6", "ch1.battle7", "ch1.battle8", "ch1.battle9", "ch1.battle10", "ch1.battle11", "ch1.battle12", "ch1.outro", "ch1.interlude", "ch2.intro", "ch2.battle1", "ch2.battle2", "ch2.battle3", "ch2.battle4", "ch2.battle5", "ch2.battle6", "ch2.battle7", "ch2.battle8", "ch2.outro", "ch2.interlude", "ch3.intro", "ch3.battle1", "ch3.battle2", "ch3.battle3", "ch3.battle4", "ch3.battle5", "ch3.battle6", "ch3.battle7", "ch3.battle8", "ch3.battle9", "ch3.battle10", "ch3.outro", "ch3.interlude", "ch4.intro", "ch4.battle1", "ch4.battle2", "ch4.battle3", "ch4.battle4", "ch4.battle5", "ch4.battle6", "ch4.battle7", "ch4.battle8", "ch4.battle9", "ch4.battle10", "ch4.battle11", "ch4.outro", "ch4.interlude", "ch5.intro", "ch5.battle1", "ch5.battle2", "ch5.battle3", "ch5.battle4", "ch5.battle5", "ch5.battle6", "ch5.battle7", "ch5.battle8", "ch5.battle9", "ch5.battle10", "ch5.battle11", "ch5.outro", "ch5.interlude", "ch6.intro", "ch6.battle1", "ch6.battle2", "ch6.battle3", "ch6.battle4", "ch6.battle5", "ch6.battle6", "ch6.battle7", "ch6.battle8", "ch6.outro", "ch6.interlude", "ch7.intro", "ch7.battle1", "ch7.battle2", "ch7.battle3", "ch7.battle4", "ch7.battle5", "ch7.battle6", "ch7.battle7", "ch7.battle8", "ch7.battle9", "ch7.battle10", "ch7.battle11", "ch7.battle12", "ch7.battle13", "ch7.battle14", "ch7.outro", "ch7.interlude", "ch8.intro", "ch8.battle1", "ch8.battle2", "ch8.battle3", "ch8.battle4", "ch8.battle5", "ch8.battle6", "ch8.battle7", "ch8.battle8", "ch8.outro", "ch8.interlude", "ch9.intro", "ch9.battle1", "ch9.battle2", "ch9.battle3", "ch9.battle4", "ch9.battle5", "ch9.battle9", "ch9.battle6", "ch9.battle7", "ch9.battle8", "ch9.outro", "ch9.interlude", "ch10.intro", "ch10.battle1", "ch10.battle2", "ch10.battle9", "ch10.battle3", "ch10.battle4", "ch10.battle5", "ch10.battle6", "ch10.battle7", "ch10.battle8", "ch10.outro", "confess.sylphiette", "confess.roxy", "confess.eris", "confess.sara", "confess.linia", "confess.pursena", "confess.ariel", "epilogue.open", "after.sylphiette.wed", "after.sylphiette.friend", "after.roxy.wed", "after.roxy.friend", "after.eris.wed", "after.eris.friend", "after.sara.wed", "after.sara.friend", "after.linia.wed", "after.linia.friend", "after.pursena.wed", "after.pursena.friend", "after.ariel.wed", "after.ariel.friend", "frag:差し替え・サラ（仲間）", "frag:差し込み・療養中", "frag:差し込み・シルフィエットとエリス", "frag:差し込み・シルフィエットとロキシー", "frag:差し込み・シルフィエットとアリエル", "frag:差し込み・エリスとロキシー", "frag:差し込み・エリスとアリエル", "frag:差し込み・リニアとプルセナ（結婚）", "frag:差し込み・リニアとプルセナ（仲間）", "frag:差し替え・エリナリーゼ", "frag:差し替え・ルーク", "epilogue.close", "frag:差し込み・ただひとり・シルフィエット", "frag:差し込み・ただひとり・ロキシー", "frag:差し込み・ただひとり・エリス", "frag:差し込み・ただひとり・サラ", "frag:差し込み・ただひとり・リニア", "frag:差し込み・ただひとり・プルセナ", "frag:差し込み・ただひとり・アリエル", "frag:差し込み・三人の取り決め"];
+export const SCENE_ORDER: SceneId[] = ["prologue", "ch1.intro", "ch1.battle1", "ch1.battle2", "ch1.battle3", "ch1.battle4", "ch1.battle5", "ch1.battle6", "ch1.battle7", "ch1.battle8", "ch1.battle9", "ch1.battle10", "ch1.battle11", "ch1.battle12", "ch1.battle13", "ch1.outro", "ch1.interlude", "ch2.intro", "ch2.battle1", "ch2.battle2", "ch2.battle3", "ch2.battle4", "ch2.battle5", "ch2.battle6", "ch2.battle7", "ch2.battle8", "ch2.battle9", "ch2.battle10", "ch2.outro", "ch2.interlude", "ch3.intro", "ch3.battle1", "ch3.battle2", "ch3.battle3", "ch3.battle4", "ch3.battle5", "ch3.battle6", "ch3.battle7", "ch3.battle8", "ch3.battle9", "ch3.battle10", "ch3.battle11", "ch3.outro", "ch3.interlude", "ch4.intro", "ch4.battle1", "ch4.battle2", "ch4.battle3", "ch4.battle4", "ch4.battle5", "ch4.battle6", "ch4.battle7", "ch4.battle8", "ch4.battle9", "ch4.battle10", "ch4.battle11", "ch4.battle12", "ch4.outro", "ch4.interlude", "ch5.intro", "ch5.battle1", "ch5.battle2", "ch5.battle3", "ch5.battle4", "ch5.battle5", "ch5.battle6", "ch5.battle7", "ch5.battle8", "ch5.battle9", "ch5.battle10", "ch5.battle11", "ch5.battle12", "ch5.outro", "ch5.interlude", "ch6.intro", "ch6.battle1", "ch6.battle2", "ch6.battle3", "ch6.battle4", "ch6.battle5", "ch6.battle6", "ch6.battle7", "ch6.battle8", "ch6.battle9", "ch6.battle10", "ch6.outro", "ch6.interlude", "ch7.intro", "ch7.battle1", "ch7.battle2", "ch7.battle3", "ch7.battle4", "ch7.battle5", "ch7.battle6", "ch7.battle7", "ch7.battle8", "ch7.battle9", "ch7.battle10", "ch7.battle11", "ch7.battle12", "ch7.battle13", "ch7.battle14", "ch7.battle15", "ch7.battle16", "ch7.outro", "ch7.interlude", "ch8.intro", "ch8.battle1", "ch8.battle2", "ch8.battle3", "ch8.battle4", "ch8.battle5", "ch8.battle6", "ch8.battle7", "ch8.battle8", "ch8.battle9", "ch8.outro", "ch8.interlude", "ch9.intro", "ch9.battle1", "ch9.battle2", "ch9.battle3", "ch9.battle4", "ch9.battle5", "ch9.battle9", "ch9.battle6", "ch9.battle7", "ch9.battle8", "ch9.battle10", "ch9.battle11", "ch9.outro", "ch9.interlude", "ch10.intro", "ch10.battle1", "ch10.battle2", "ch10.battle9", "ch10.battle3", "ch10.battle4", "ch10.battle5", "ch10.battle6", "ch10.battle7", "ch10.battle8", "ch10.battle10", "ch10.battle11", "ch10.outro", "confess.sylphiette", "confess.roxy", "confess.eris", "confess.sara", "confess.linia", "confess.pursena", "confess.ariel", "epilogue.open", "after.sylphiette.wed", "after.sylphiette.friend", "after.roxy.wed", "after.roxy.friend", "after.eris.wed", "after.eris.friend", "after.sara.wed", "after.sara.friend", "after.linia.wed", "after.linia.friend", "after.pursena.wed", "after.pursena.friend", "after.ariel.wed", "after.ariel.friend", "frag:差し替え・サラ（仲間）", "frag:差し込み・療養中", "frag:差し込み・シルフィエットとエリス", "frag:差し込み・シルフィエットとロキシー", "frag:差し込み・シルフィエットとアリエル", "frag:差し込み・エリスとロキシー", "frag:差し込み・エリスとアリエル", "frag:差し込み・リニアとプルセナ（結婚）", "frag:差し込み・リニアとプルセナ（仲間）", "frag:差し替え・エリナリーゼ", "frag:差し替え・ルーク", "epilogue.close", "frag:差し込み・ただひとり・シルフィエット", "frag:差し込み・ただひとり・ロキシー", "frag:差し込み・ただひとり・エリス", "frag:差し込み・ただひとり・サラ", "frag:差し込み・ただひとり・リニア", "frag:差し込み・ただひとり・プルセナ", "frag:差し込み・ただひとり・アリエル", "frag:差し込み・三人の取り決め"];
 export const SCENES: Record<SceneId, Scene> = {
   "prologue": {
     title: "序章「ふたたびの産声」", chapter: 0,
@@ -336,6 +354,8 @@ export const SCENES: Record<SceneId, Scene> = {
       {"who":"ルイジェルド","text":"北の森にまだ気配がある。川の向こうにもだ。一度では終わらんぞ。","face":"normal"},
       {"who":"エリス","text":"何度来たって同じよ！ 全部たたき返してやるわ！","face":"angry"},
       {"who":"ルーデウス","text":"（守りながら数を減らす。焦って前に出たら、その隙に天幕をやられる）","face":"normal"},
+      {"who":"ルイジェルド","text":"橋の西のたもとで橋板を外せば、東から来る連中は南の浅瀬へ回るしかなくなる。","face":"normal"},
+      {"who":"ギレーヌ","text":"砦へ攻め上がるときは、キャンプの者に掛け直させる。外すなら今のうちだ。","face":"normal","fx":{"mo":"nod"}},
     ],
   },
   "ch1.battle9": {
@@ -380,6 +400,16 @@ export const SCENES: Record<SceneId, Scene> = {
       {"who":"ガズ","text":"ちっ、どいつもこいつも役に立たねえ！","face":"angry"},
       {"who":"ガズ","text":"もういい。砦に籠もってたって、飯は湧いてこねえんだ。俺が出る！","face":"angry"},
       {"who":"ルーデウス","text":"（砦を捨てて出てきた。……向こうも、もう後がないんだ）","face":"normal"},
+    ],
+  },
+  "ch1.battle13": {
+    title: "第1章　戦闘中⑬", chapter: 1,
+    cond: "ボス（ガズ）のHPが半分を切ったとき（その戦闘の直後に一度だけ。ガズが砦を捨てて打って出る）",
+    lines: [
+      {"who":"ガズ","text":"ぐっ……砦に籠もってたら、なぶり殺しってわけか。","face":"angry","fx":{"mo":"shake"}},
+      {"who":"ガズ","text":"上等だ！ 槍が届くところまで、こっちから出向いてやる！","face":"angry","fx":{"mo":"lean","se":"emoAnger"}},
+      {"who":"エリス","text":"出てきたわね！ 待ってたわよ！","face":"angry"},
+      {"who":"ルーデウス","text":"（砦を捨てて出てきた。守りは薄くなる。……ここで決める）","face":"normal"},
     ],
   },
   "ch1.outro": {
@@ -559,6 +589,25 @@ export const SCENES: Record<SceneId, Scene> = {
       {"who":"パウロ","text":"……ルディ。さっきの岩の魔術、俺の背中を狙った槍を弾いたろ。","face":"normal"},
       {"who":"ルーデウス","text":"父さまこそ、僕に迫った剣士を二人まとめて。腕はなまってないようですね。","face":"normal"},
       {"who":"パウロ","text":"当たり前だ。あと少しだ、踏ん張れ！","face":"smile"},
+    ],
+  },
+  "ch2.battle9": {
+    title: "第2章　戦闘中⑨", chapter: 2,
+    cond: "1ターン目・自軍フェイズ開始時（開幕会話のあと、最初の操作の前）",
+    lines: [
+      {"who":"パウロ","text":"ロッタ、灯はまだ残ってるな？ 砦であれを掲げりゃ、林に散った団員が戻ってくる。","face":"normal"},
+      {"who":"ロッタ","text":"はい！ みんな弓なら引けます。合図が届けば、次の手番には村の東側へ矢を降らせてくれます。","face":"smile"},
+      {"who":"ルーデウス","text":"（合図は一度きり。……敵が村の東に寄ってきたところで使いたい）","face":"normal"},
+    ],
+  },
+  "ch2.battle10": {
+    title: "第2章　戦闘中⑩", chapter: 2,
+    cond: "ボス（ドルガン）のHPが半分を切ったとき（その戦闘の直後に一度だけ。控えの傭兵を呼ぶ）",
+    lines: [
+      {"who":"ドルガン","text":"……ちっ、思ったより骨がある。おい、控えの連中！ 給金の分は働け！","face":"angry","fx":{"se":"emoAnger"}},
+      {"who":"","text":"砦の陰から、剣と弓を手にした傭兵が二人、飛び出してきた。"},
+      {"who":"パウロ","text":"一対一じゃなかったのかよ、隊長さん！","face":"angry"},
+      {"who":"ドルガン","text":"傭兵に何を期待してる。勝てる手は全部使う。それが仕事だ。","face":"normal"},
     ],
   },
   "ch2.outro": {
@@ -758,6 +807,15 @@ export const SCENES: Record<SceneId, Scene> = {
       {"who":"ルーデウス","text":"（来るなら、迎え撃つだけだ）","face":"normal"},
     ],
   },
+  "ch3.battle11": {
+    title: "第3章　戦闘中⑪", chapter: 3,
+    cond: "ボス（残光の大熊）のHPが半分を切ったとき（その戦闘の直後に一度だけ。光を吐く咆哮）", bg: "none",
+    lines: [
+      {"who":"","text":"大熊が天を仰いで吼えた。喉の奥から、白い光がほとばしる。","fx":{"sc":"flash","se":"emoImpact"}},
+      {"who":"ロキシー","text":"光を吐きます！ 皆さん、伏せて！","face":"angry","fx":{"mo":"lean"}},
+      {"who":"ルーデウス","text":"（熱い。……でも、倒れるほどじゃない。弱ってきたからこその悪あがきだ）","face":"angry"},
+    ],
+  },
   "ch3.outro": {
     title: "第3章　終幕", chapter: 3,
     cond: "第3章の勝利後", bgm: "daily", bg: "forest",
@@ -867,6 +925,8 @@ export const SCENES: Record<SceneId, Scene> = {
       {"who":"アリエル","text":"あなたが何年も話してくれた「ルディ」。本物かどうか、私がこの目で確かめます。","face":"smile"},
       {"who":"シルフィエット","text":"……本物です。アリエル様にも、すぐに分かります。","face":"normal"},
       {"who":"アリエル","text":"あら。では、楽しみにしていますわ。","face":"smile"},
+      {"who":"ルーク","text":"殿下、念のため裏口の閂を下ろしておきますか？ 閉めちまえば、あっちから来る奴は表へ回るしかない。","face":"normal"},
+      {"who":"アリエル","text":"用心深いこと。任せます。……ただし、こちらの逃げ道もひとつ減ることは、お忘れなく。","face":"normal"},
     ],
   },
   "ch4.battle2": {
@@ -972,6 +1032,16 @@ export const SCENES: Record<SceneId, Scene> = {
       {"who":"ルーデウス","text":"……今の、呼び方。その声。僕を、そう呼ぶのは――","face":"sad"},
       {"who":"","text":"振り返ると、護衛は壁にもたれたまま、傷を押さえていないほうの手でアリエルのほうを指していた。"},
       {"who":"ルーデウス","text":"（顔は見えない。それでも、あの声を聞き間違えるもんか。――シルフィだ）","face":"smile"},
+    ],
+  },
+  "ch4.battle12": {
+    title: "第4章　戦闘中⑫", chapter: 4,
+    cond: "ボス（オーベール）のHPが4分の3を切ったとき（その戦闘の直後に一度だけ。撤退より前。煙玉と伏兵）", bg: "none",
+    lines: [
+      {"who":"オーベール","text":"おや、思ったより鋭い。……では、北神流の流儀で参りましょうか。","face":"normal"},
+      {"who":"","text":"オーベールが足もとに何かを叩きつけた。白い煙が広がり、物陰から刺客が二人、音もなく現れる。","fx":{"se":"fxWind"}},
+      {"who":"シルフィエット","text":"伏兵……！ ルディ、囲まれないで！","face":"angry","fx":{"mo":"lean"}},
+      {"who":"ルーデウス","text":"（正面で斬り合う気なんて、最初からないんだ。……煙の向こうまで目を配れ）","face":"normal"},
     ],
   },
   "ch4.outro": {
@@ -1157,6 +1227,8 @@ export const SCENES: Record<SceneId, Scene> = {
       {"who":"サラ","text":"この岩は登り口が一つしかないの。しばらくなら、一人でももつわ。","face":"angry"},
       {"who":"ルーデウス","text":"……分かりました。天幕の前で迎え撃って、波が引いたら、すぐに迎えに行きます。","face":"normal"},
       {"who":"ルーデウス","text":"（自分より仲間が先。……この人は、最初からずっとそうなんだ）","face":"sad"},
+      {"who":"冒険者","text":"そ、そうだ、野営地の焚き火の跡に薪を足してくれ！ 獣は火を嫌う。篝火があれば、天幕のまわりには寄りつきにくくなる！","face":"normal"},
+      {"who":"ルーデウス","text":"（一度焚けば、守りきるまでは燃えてくれる。……早めに火を入れておこう）","face":"normal","fx":{"se":"emoIdea"}},
     ],
   },
   "ch5.battle9": {
@@ -1187,6 +1259,15 @@ export const SCENES: Record<SceneId, Scene> = {
       {"who":"","text":"泉のほとりで、苔むした大鹿が頭をもたげた。角の結晶をきしませながら、ゆっくりと塚を下りてくる。"},
       {"who":"サラ","text":"動いた……！ 気をつけて、あいつ、見た目よりずっと速いわよ！","face":"angry"},
       {"who":"ルーデウス","text":"（向こうから来てくれるなら、探す手間が省ける）","face":"normal"},
+    ],
+  },
+  "ch5.battle12": {
+    title: "第5章　戦闘中⑫", chapter: 5,
+    cond: "ボス（森の主）のHPが半分を切ったとき（その戦闘の直後に一度だけ。遠吠えで狼を呼ぶ）", bg: "none",
+    lines: [
+      {"who":"","text":"森の主が首をもたげ、長く低く吼えた。森の奥から、狼の遠吠えが応える。","fx":{"se":"emoDread"}},
+      {"who":"サラ","text":"仲間を呼んだ……！ 来るわよ、二頭！","face":"angry","fx":{"mo":"lean","se":"emoSweat"}},
+      {"who":"ルーデウス","text":"主からは目を離さずに。狼は、近づいてきたほうから落とします。","face":"normal"},
     ],
   },
   "ch5.outro": {
@@ -1368,6 +1449,25 @@ export const SCENES: Record<SceneId, Scene> = {
       {"who":"ルーデウス","text":"（白い服の男。上級大臣の屋敷。……顔のない依頼人が、また）","face":"normal"},
     ],
   },
+  "ch6.battle9": {
+    title: "第6章　戦闘中⑨", chapter: 6,
+    cond: "1ターン目・自軍フェイズ開始時（開幕会話のあと、最初の操作の前）", bg: "none",
+    lines: [
+      {"who":"クリフ","text":"ルーデウス、食糧庫の脇に柵の予備の杭がある。僕が打てば、まわりに結界が張れる。敵の足は鈍るはずだ。","face":"smile"},
+      {"who":"ザノバ","text":"「はず」でございますか、クリフ殿。","face":"normal"},
+      {"who":"クリフ","text":"計算上は確実だ！ ……だいたい確実だ！","face":"angry","fx":{"mo":"shake","se":"emoSweat"}},
+      {"who":"ルーデウス","text":"（杭を打てるのはクリフ先輩だけ。食糧庫まで下がってもらうのが、いちばん確かだ）","face":"smile"},
+    ],
+  },
+  "ch6.battle10": {
+    title: "第6章　戦闘中⑩", chapter: 6,
+    cond: "ボス（ヴェラ）のHPが半分を切ったとき（その戦闘の直後に一度だけ。本気になる）", bg: "none",
+    lines: [
+      {"who":"ヴェラ","text":"……やるじゃないか。いいよ、こっちも遊びはおしまいだ。","face":"angry","fx":{"se":"fxDraw"}},
+      {"who":"ヴェラ","text":"傭兵団長ヴェラの本気、その目に焼きつけな！","face":"angry","fx":{"mo":"lean","se":"emoAnger"}},
+      {"who":"ルーデウス","text":"（剣の圧が変わった。一撃が重くなる。……正面から受けちゃだめだ）","face":"normal"},
+    ],
+  },
   "ch6.outro": {
     title: "第6章　終幕", chapter: 6,
     cond: "第6章の勝利後（12ターン目の敵軍フェイズ終了後、または敵の全滅後）", bgm: "daily", bg: "camp_sunset",
@@ -1514,7 +1614,7 @@ export const SCENES: Record<SceneId, Scene> = {
   },
   "ch7.battle6": {
     title: "第7章　戦闘中⑥", chapter: 7,
-    cond: "6ターン目・敵軍フェイズ開始時（バラクが船着き場へ逃げ始める）", bgm: "crisis", bg: "none",
+    cond: "7ターン目・敵軍フェイズ開始時（バラクが船着き場へ逃げ始める）", bgm: "crisis", bg: "none",
     lines: [
       {"who":"バラク","text":"ちっ、割に合わねえ！ 船を出せ！ ずらかるぞ！","face":"angry"},
       {"who":"リニア","text":"逃がすか！ 東の船着き場に行かせるな！","face":"angry"},
@@ -1606,6 +1706,24 @@ export const SCENES: Record<SceneId, Scene> = {
       {"who":"ルーデウス","text":"帰れます。大森林まで、僕たちが送り届けます。","face":"normal"},
       {"who":"ルーデウス","text":"（軽く言える言葉じゃない。……下がったリニアさんの分まで、守らないといけない約束だ）","face":"sad"},
       {"who":"","text":"檻の床板の下には、密猟団が隠していた売り上げの一部が埋まっていた。"},
+    ],
+  },
+  "ch7.battle15": {
+    title: "第7章　戦闘中⑮", chapter: 7,
+    cond: "1ターン目・自軍フェイズ開始時（開幕会話のあと、最初の操作の前）", bg: "none",
+    lines: [
+      {"who":"リニア","text":"船着き場への木道、浅瀬のとこで継ぎ目が緩んでるニャ。蹴り落とせば、あそこはもう渡れない。","face":"normal"},
+      {"who":"プルセナ","text":"頭目が逃げるなら、あの道なの。落としておけば、遠回りになるの。","face":"normal"},
+      {"who":"ルーデウス","text":"（逃げ道を先に断っておく手もある。……足の速い誰かに、浅瀬まで行ってもらおう）","face":"normal"},
+    ],
+  },
+  "ch7.battle16": {
+    title: "第7章　戦闘中⑯", chapter: 7,
+    cond: "ボス（バラク）のHPが半分を切ったとき（その戦闘の直後に一度だけ。指笛で猟犬を呼ぶ）", bg: "none",
+    lines: [
+      {"who":"バラク","text":"くそっ、こんなガキどもに！ おい、犬ども！ 出番だ！","face":"angry","fx":{"se":"emoAnger"}},
+      {"who":"","text":"バラクが鋭く指笛を吹くと、天幕の陰から首輪をつけた猟犬が二頭、牙をむいて飛び出した。"},
+      {"who":"プルセナ","text":"……また、あの白い匂い。許さないの。","face":"angry"},
     ],
   },
   "ch7.outro": {
@@ -1708,6 +1826,8 @@ export const SCENES: Record<SceneId, Scene> = {
       {"who":"イゾルテ","text":"出口は北です。道は二つ。東は迷宮の主の広間を抜ける近道。","face":"normal"},
       {"who":"イゾルテ","text":"西は遠回りですが、来る途中、敵の気配は薄いようでした。","face":"normal"},
       {"who":"ルーデウス","text":"崩れてくるのは南からです。全員が北の出口を出られれば、それでいい。急ぎましょう。","face":"normal"},
+      {"who":"イゾルテ","text":"それと、灯りが届くのは数歩先までです。闇の奥に何が潜んでいるかは、近づくまで分かりません。","face":"normal"},
+      {"who":"ルーデウス","text":"（見えない敵がいちばん怖い。……隊列を崩さず、足もとを照らしながら進もう）","face":"normal"},
     ],
   },
   "ch8.battle2": {
@@ -1778,6 +1898,15 @@ export const SCENES: Record<SceneId, Scene> = {
       {"who":"","text":"轟音。南の通路が崩れ落ち、土煙が押し寄せた。"},
       {"who":"ルーデウス","text":"止まらないで！ 殿は僕が持ちます。全員、北へ！","face":"angry"},
       {"who":"ルーデウス","text":"（一番後ろで、全員の背中を見る役。……先に退いたシルフィの分まで、誰も置いていかない）","face":"sad"},
+    ],
+  },
+  "ch8.battle9": {
+    title: "第8章　戦闘中⑨", chapter: 8,
+    cond: "ボス（迷宮の主）のHPが半分を切ったとき（その戦闘の直後に一度だけ。床を砕く）", bg: "none",
+    lines: [
+      {"who":"","text":"迷宮の主が両の拳を振り上げ、床に叩きつけた。広間が揺れ、天井から岩が降りそそぐ。","fx":{"sc":"quake","se":"emoImpact"}},
+      {"who":"イゾルテ","text":"下がって！ ……くっ、間に合わない！","face":"angry","fx":{"mo":"lean"}},
+      {"who":"ルーデウス","text":"（鎧の結晶にひびが入ってる。あと一押しだ。……崩れるのは、そっちだ）","face":"angry"},
     ],
   },
   "ch8.outro": {
@@ -1965,6 +2094,24 @@ export const SCENES: Record<SceneId, Scene> = {
       {"who":"ダリウス","text":"ひいっ、よ、寄るな！ わしは上級大臣だぞ！ 王宮が黙っておらんぞ！","face":"angry"},
       {"who":"アリエル","text":"その王宮の命で、ここに来ています。お静かに、ダリウス卿。","face":"normal"},
       {"who":"私兵","text":"か、閣下が捕まった……もう駄目だ、武器を捨てろ！","face":"normal"},
+    ],
+  },
+  "ch9.battle10": {
+    title: "第9章　戦闘中⑩", chapter: 9,
+    cond: "ボス（ガル・ファリオン）のHPが4分の3を切ったとき（その戦闘の直後に一度だけ。撤退より前。本気の剣）", bg: "none",
+    lines: [
+      {"who":"ガル・ファリオン","text":"……ほう。少しは斬れる奴がいるらしい。","face":"normal"},
+      {"who":"ガル・ファリオン","text":"なら、ここからは本気で斬る。雇い主の分じゃない。俺の分だ。","face":"angry","fx":{"se":"fxDraw"}},
+      {"who":"ルーデウス","text":"（空気が変わった。……今までのは、本気じゃなかったのか）","face":"sad"},
+    ],
+  },
+  "ch9.battle11": {
+    title: "第9章　戦闘中⑪", chapter: 9,
+    cond: "ボス（ダリウス）のHPが半分を切ったとき（その戦闘の直後に一度だけ。館の近衛を呼ぶ）", bg: "none",
+    lines: [
+      {"who":"ダリウス","text":"ひっ……な、何をしておる！ 近衛、近衛はどこだ！ わしを守れ！","face":"angry","fx":{"mo":"back","se":"emoSweat"}},
+      {"who":"","text":"館の奥から、重い鎧の近衛と弓兵が駆けつけてくる。"},
+      {"who":"アリエル","text":"最後まで、ご自分の剣は抜かないのですね、ダリウス卿。","face":"normal"},
     ],
   },
   "ch9.outro": {
@@ -2172,6 +2319,27 @@ export const SCENES: Record<SceneId, Scene> = {
       {"who":"使徒","text":"……ああ。光が、ほどけていく……。","art":false,"fx":{"sc":"flash"}},
       {"who":"","text":"使徒が膝をついた。顔を覆っていた白い靄が、少しずつ薄れていく。"},
       {"who":"ルーデウス","text":"（顔が……見える。この人は――）","face":"sad"},
+    ],
+  },
+  "ch10.battle10": {
+    title: "第10章　戦闘中⑩", chapter: 10,
+    cond: "ボス（オルステッド）のHPが4分の3を切ったとき（前半。その戦闘の直後に一度だけ。倒せない相手なので半分ではなく4分の3。追うのをやめる）", bg: "none",
+    lines: [
+      {"who":"オルステッド","text":"……ほう。","face":"normal","fx":{"se":"emoDread"}},
+      {"who":"オルステッド","text":"手傷を負ったのは、いつ以来か。……いいだろう。追うのはやめだ。来る者だけを打つ。","face":"normal"},
+      {"who":"ルーデウス","text":"（足を止めた……？ 見逃されたんじゃない。試されてるんだ。最後まで、ここに立っていられるかを）","face":"sad"},
+    ],
+  },
+  "ch10.battle11": {
+    title: "第10章　戦闘中⑪", chapter: 10,
+    cond: "ボス（使徒）のHPが半分を切ったとき（その戦闘の直後に一度だけ。第二形態：光の波で周りをなぎ払い、以後は攻撃が重くなる）", bg: "none",
+    lines: [
+      {"who":"","text":"使徒の体を包む白い光が、ぐにゃりと裏返った。","fx":{"sc":"flash","se":"emoDread"}},
+      {"who":"使徒","text":"……まだです。まだ、終われない。あの日を、やり直すまでは。","art":false,"fx":{"sc":"quake"}},
+      {"who":"","text":"裏返った光が棘のような波になって、丘の上をなぎ払った。","fx":{"se":"emoImpact"}},
+      {"who":"シルフィエット","text":"ルディ！ 光が、さっきより強い……！","face":"angry"},
+      {"who":"ルーデウス","text":"（加護が暴れてる。……あれはもう、願いじゃない。執着だ）","face":"angry"},
+      {"who":"オルステッド","text":"怯むな。燃え尽きる前の灯ほど、よく光る。","face":"normal"},
     ],
   },
   "ch10.outro": {
@@ -2844,9 +3012,8 @@ export const SUPPORT_SCENES: Record<string, Scene> = {
       {"who":"パウロ","text":"昼間は笑ってる。団長が暗い顔してたら、下の連中がもたねえからな。","face":"sad"},
       {"who":"ルーデウス","text":"僕には弱音を吐いてもいいんですよ。団員じゃありませんから。","face":"sad"},
       {"who":"パウロ","text":"はっ。息子に気を使われるとはな。……ありがとよ。今夜だけ、団長を休む。","face":"smile"},
-      {"who":"ルーデウス","text":"（無茶ばかりする人だと思っていた。無茶でもしないと、立っていられなかったのか）","face":"normal"},
-      {"who":"ルーデウス","text":"明日から、線を引くのは僕も手伝います。いつか赤じゃない丸をつける日まで、一緒に。","face":"normal"},
     ],
+    choice: {"options":["黙って隣に座る","母さまの話をする"],"branches":[[{"who":"","text":"ルーデウスは何も言わず、パウロの隣に腰を下ろした。焚き火のはぜる音だけが、しばらく続いた。"},{"who":"パウロ","text":"……お前、こういうとき黙っていられるようになったんだな。昔は口ばっかり達者だったのに。","face":"smile"},{"who":"ルーデウス","text":"（無茶ばかりする人だと思っていた。無茶でもしないと、立っていられなかったのか）","face":"normal"},{"who":"ルーデウス","text":"明日から、線を引くのは僕も手伝います。いつか赤じゃない丸をつける日まで、一緒に。","face":"normal"}],[{"who":"ルーデウス","text":"母さまのことです。どこにいても、きっと誰かの世話を焼いてますよ。","face":"smile"},{"who":"パウロ","text":"……違いねえ。あいつは、腹を空かせた奴を見ると放っておけねえからな。","face":"smile"},{"who":"ルーデウス","text":"（無茶ばかりする人だと思っていた。無茶でもしないと、立っていられなかったのか）","face":"normal"},{"who":"ルーデウス","text":"明日から、線を引くのは僕も手伝います。いつか赤じゃない丸をつける日まで、一緒に。","face":"normal"}]],"bonds":[{"a":"rudeus","b":"paul","n":5},{"a":"rudeus","b":"paul","n":3}]},
   },
   "paul+rudeus:A": {
     title: "ルーデウス × パウロ　A", chapter: 11,
@@ -2878,10 +3045,8 @@ export const SUPPORT_SCENES: Record<string, Scene> = {
       {"who":"ルイジェルド","text":"俺の名より先に、「スペルドの悪魔」という呼び名が届く。どこへ行っても、そうだ。","face":"sad"},
       {"who":"ルーデウス","text":"僕は、その呼び名を変えたいです。でも、ルイジェルドさんが望まないなら、やりません。","face":"sad"},
       {"who":"ルイジェルド","text":"望まない、とは言わん。ただ、お前が無理に背負うものではない。","face":"normal"},
-      {"who":"ルーデウス","text":"無理じゃないです。したいことを、したいと言っているだけで。","face":"normal"},
-      {"who":"ルーデウス","text":"まずはこのキャンプで、トトのお母さんに挨拶してもらうところから。","face":"normal"},
-      {"who":"ルイジェルド","text":"……気の長い話だ。だが、悪くない。","face":"smile"},
     ],
+    choice: {"options":["したいからやると言う","エリスも一緒だと言う"],"branches":[[{"who":"ルーデウス","text":"無理じゃないです。したいことを、したいと言っているだけで。","face":"normal"},{"who":"ルーデウス","text":"まずはこのキャンプで、トトのお母さんに挨拶してもらうところから。","face":"normal"},{"who":"ルイジェルド","text":"……気の長い話だ。だが、悪くない。","face":"smile"}],[{"who":"ルーデウス","text":"僕一人で背負うつもりはありません。エリスも、言われなくても手伝うと思います。","face":"smile"},{"who":"ルイジェルド","text":"……あの娘なら、その呼び名を口にした者を斬りかねんな。","face":"smile"},{"who":"ルーデウス","text":"（それは止めないといけない）","face":"sad"},{"who":"ルーデウス","text":"まずはこのキャンプで、トトのお母さんに挨拶してもらうところから。","face":"normal"},{"who":"ルイジェルド","text":"……気の長い話だ。だが、悪くない。","face":"smile"}]],"bonds":[{"a":"rudeus","b":"ruijerd","n":5},{"a":"rudeus","b":"ruijerd","n":3}]},
   },
   "rudeus+ruijerd:A": {
     title: "ルーデウス × ルイジェルド　A", chapter: 11,
@@ -2947,12 +3112,8 @@ export const SUPPORT_SCENES: Record<string, Scene> = {
       {"who":"ザノバ","text":"何なりと！","face":"smile"},
       {"who":"ルーデウス","text":"人前で「師匠」と呼ぶのを、控えてもらえませんか。あれから毎日、「いつ弟子を取ったんだ」と聞かれるんです。","face":"normal"},
       {"who":"ザノバ","text":"なりませぬ。師匠は師匠。余が師匠と決めたのですから。","face":"normal"},
-      {"who":"ルーデウス","text":"理由になってません。","face":"normal"},
-      {"who":"ザノバ","text":"では、皆様には余から説明いたしましょう。余と師匠の出会いから順を追って、三日三晩ほど――","face":"smile"},
-      {"who":"ルーデウス","text":"……やっぱり、またの機会にしましょう。（この人に説明を任せたら、キャンプの仕事が三日止まる）","face":"smile"},
-      {"who":"ザノバ","text":"さあ師匠、五番の人形もご覧あれ。余がひと晩、寝ずに磨いた逸品ですぞ！","face":"smile"},
-      {"who":"ルーデウス","text":"寝てください。","face":"normal"},
     ],
+    choice: {"options":["理屈で説得する","あきらめる"],"branches":[[{"who":"ルーデウス","text":"理由になってません。","face":"normal"},{"who":"ザノバ","text":"では、皆様には余から説明いたしましょう。余と師匠の出会いから順を追って、三日三晩ほど――","face":"smile"},{"who":"ルーデウス","text":"……やっぱり、またの機会にしましょう。（この人に説明を任せたら、キャンプの仕事が三日止まる）","face":"smile"},{"who":"ザノバ","text":"さあ師匠、五番の人形もご覧あれ。余がひと晩、寝ずに磨いた逸品ですぞ！","face":"smile"},{"who":"ルーデウス","text":"寝てください。","face":"normal"}],[{"who":"ルーデウス","text":"……分かりました。好きに呼んでください。","face":"sad"},{"who":"ザノバ","text":"おお、さすが師匠！ 器が違いますな！","face":"smile","fx":{"mo":"hop","se":"emoSparkle"}},{"who":"ルーデウス","text":"（器ではなく、根負けです）","face":"normal"},{"who":"ザノバ","text":"さあ師匠、五番の人形もご覧あれ。余がひと晩、寝ずに磨いた逸品ですぞ！","face":"smile"},{"who":"ルーデウス","text":"寝てください。","face":"normal"}]],"bonds":[{"a":"rudeus","b":"zanoba","n":2},{"a":"rudeus","b":"zanoba","n":5}]},
   },
   "rudeus+zanoba:B": {
     title: "ルーデウス × ザノバ　B", chapter: 11,
@@ -3014,10 +3175,8 @@ export const SUPPORT_SCENES: Record<string, Scene> = {
       {"who":"ルーデウス","text":"すみません。ただ、柵がもつ日数の計算が、最後の行まで続いていたので。","face":"normal"},
       {"who":"クリフ","text":"……天才は、努力しないと思っているんだろう。","face":"sad"},
       {"who":"クリフ","text":"十回やって一度成功するのは、天才じゃない。九回、失敗した者だ。それを人に見せたくない。","face":"sad"},
-      {"who":"ルーデウス","text":"僕も同じです。最初は水を床にこぼしてばかりでした。誰にも見せませんでしたが。","face":"smile"},
-      {"who":"クリフ","text":"……そうか。なら、これは君にだけ見せた。他言無用だ。","face":"normal"},
-      {"who":"ルーデウス","text":"はい。天才の秘密、守ります。","face":"smile"},
     ],
+    choice: {"options":["自分の失敗を話す","式の誤りを指摘する"],"branches":[[{"who":"ルーデウス","text":"僕も同じです。最初は水を床にこぼしてばかりでした。誰にも見せませんでしたが。","face":"smile"},{"who":"クリフ","text":"……そうか。なら、これは君にだけ見せた。他言無用だ。","face":"normal"},{"who":"ルーデウス","text":"はい。天才の秘密、守ります。","face":"smile"}],[{"who":"ルーデウス","text":"……ところでクリフ先輩、三枚目の四行目。雨の日の土の重さが、晴れの日のままです。","face":"normal"},{"who":"クリフ","text":"なに！？ ……本当だ。くそ、だから何度やっても合わなかったのか！","face":"angry","fx":{"mo":"recoil","se":"emoIdea"}},{"who":"クリフ","text":"……礼は言う。だが、これは君にだけ見せた。他言無用だ。","face":"normal"},{"who":"ルーデウス","text":"はい。天才の秘密、守ります。","face":"smile"}]],"bonds":[{"a":"rudeus","b":"cliff","n":5},{"a":"rudeus","b":"cliff","n":2}]},
   },
   "cliff+rudeus:A": {
     title: "ルーデウス × クリフ　A", chapter: 11,
@@ -3047,8 +3206,8 @@ export const SUPPORT_SCENES: Record<string, Scene> = {
       {"who":"ルーク","text":"厳しいな。じゃあ、これは。「そのたらい、重そうだな。運ぼうか」。","face":"smile"},
       {"who":"ルーデウス","text":"今のは完璧です。口説き文句ではなく、親切なので。","face":"smile"},
       {"who":"ルーク","text":"親切が、口説きになるのか。目から鱗だ。","face":"smile"},
-      {"who":"ルーデウス","text":"（本人は気づいていない。たぶん、一生この人は口説き文句より親切のほうが上手い）","face":"smile"},
     ],
+    choice: {"options":["親切のほうを勧める","口説き文句も磨く"],"branches":[[{"who":"ルーデウス","text":"飾った言葉より、黙ってたらいを持つほうが、ずっと伝わりますよ。","face":"smile"},{"who":"ルーク","text":"……なるほど。行ってくる。","face":"normal","fx":{"mo":"nod"}},{"who":"ルーデウス","text":"（本人は気づいていない。たぶん、一生この人は口説き文句より親切のほうが上手い）","face":"smile"}],[{"who":"ルーデウス","text":"……でも、せっかくなので口説き文句のほうも直しましょう。「瞳に溺れる」は、泳げない人が言うと本当に危ないです。","face":"normal"},{"who":"ルーク","text":"俺は泳げるぞ！","face":"angry","fx":{"mo":"recoil"}},{"who":"ルーデウス","text":"そういう話ではありません。","face":"sad"},{"who":"ルーデウス","text":"（本人は気づいていない。たぶん、一生この人は口説き文句より親切のほうが上手い）","face":"smile"}]],"bonds":[{"a":"rudeus","b":"luke","n":5},{"a":"rudeus","b":"luke","n":2}]},
   },
   "luke+rudeus:B": {
     title: "ルーデウス × ルーク　B", chapter: 11,
@@ -3107,9 +3266,8 @@ export const SUPPORT_SCENES: Record<string, Scene> = {
       {"who":"エリナリーゼ","text":"長く生きすぎて、人の時間に混ざるのが怖かったの。抱いてあげれば良かったのに。","face":"sad"},
       {"who":"ルーデウス","text":"（ロールズさんの娘。丘の木の下の、あの子……）","face":"sad"},
       {"who":"ルーデウス","text":"（抱いてあげれば良かった、か。……前の俺にも、覚えのある後悔だ）","face":"normal"},
-      {"who":"ルーデウス","text":"今からでも、遅くないと思います。長耳族の時間なら、なおさら。","face":"normal"},
-      {"who":"エリナリーゼ","text":"……あなたに言われると、本当にそんな気がしてきますわ。","face":"smile"},
     ],
+    choice: {"options":["今からでも遅くないと言う","黙って薪をくべる"],"branches":[[{"who":"ルーデウス","text":"今からでも、遅くないと思います。長耳族の時間なら、なおさら。","face":"normal"},{"who":"エリナリーゼ","text":"……あなたに言われると、本当にそんな気がしてきますわ。","face":"smile"}],[{"who":"","text":"ルーデウスは何も言わず、薪を一本足した。火がはぜ、二人の影が少し伸びた。"},{"who":"エリナリーゼ","text":"……優しいのね。慰めの言葉より、火のほうが温かい夜もありますわ。","face":"smile"}]],"bonds":[{"a":"rudeus","b":"elinalise","n":5},{"a":"rudeus","b":"elinalise","n":3}]},
   },
   "elinalise+rudeus:A": {
     title: "ルーデウス × エリナリーゼ　A", chapter: 11,
@@ -3136,11 +3294,8 @@ export const SUPPORT_SCENES: Record<string, Scene> = {
       {"who":"ペルギウス","text":"知らずともよい。","face":"normal"},
       {"who":"ルーデウス","text":"では、この床の石は何でできて――","face":"normal"},
       {"who":"ペルギウス","text":"小僧。質問は、一日三つまでだ。","face":"angry"},
-      {"who":"ルーデウス","text":"では、さっきの二つは数えずに、三つ目を。使い魔は何体いて、どうやって使い分けているんですか。","face":"normal"},
-      {"who":"ペルギウス","text":"……三つ目と言いながら、二つ入れたな。","face":"angry"},
-      {"who":"ルーデウス","text":"効率化です。","face":"smile"},
-      {"who":"ペルギウス","text":"王に向かって効率化とは。……辟易する。だが、退屈ではない。","face":"normal"},
     ],
+    choice: {"options":["三つ目を工夫する","素直に黙る"],"branches":[[{"who":"ルーデウス","text":"では、さっきの二つは数えずに、三つ目を。使い魔は何体いて、どうやって使い分けているんですか。","face":"normal"},{"who":"ペルギウス","text":"……三つ目と言いながら、二つ入れたな。","face":"angry"},{"who":"ルーデウス","text":"効率化です。","face":"smile"},{"who":"ペルギウス","text":"王に向かって効率化とは。……辟易する。だが、退屈ではない。","face":"normal"}],[{"who":"ルーデウス","text":"分かりました。では、今日はもう黙ってついていきます。","face":"normal"},{"who":"","text":"回廊に、二人の足音だけが響いた。十歩ほど進んだところで、ペルギウスが振り向かずに口を開いた。"},{"who":"ペルギウス","text":"……床の石は、空の底から切り出した。知らずともよいが、黙られると調子が狂う。","face":"normal","fx":{"se":"emoQuestion"}},{"who":"ルーデウス","text":"（質問を数えていたのは、ペルギウス様のほうだったらしい）","face":"smile"}]],"bonds":[{"a":"rudeus","b":"perugius","n":5},{"a":"rudeus","b":"perugius","n":2}]},
   },
   "perugius+rudeus:B": {
     title: "ルーデウス × ペルギウス　B", chapter: 11,
@@ -4582,9 +4737,8 @@ export const SUPPORT_SCENES: Record<string, Scene> = {
       {"who":"シルフィエット","text":"でも、アリエル様が言ったの。泣く暇があるなら、強くなりなさいって。","face":"normal"},
       {"who":"シルフィエット","text":"だからボク、強くなったんだ。ルディに会ったとき、胸を張れるように。","face":"smile"},
       {"who":"ルーデウス","text":"（俺が旅の空でこの子を案じていた夜、この子は一人で泣いていたんだ）","face":"sad"},
-      {"who":"ルーデウス","text":"……張れてますよ、十分。外套も、前より丈夫になりました。","face":"smile"},
-      {"who":"シルフィエット","text":"でしょ。ほら、できた。……今度は破かないでね。","face":"smile"},
     ],
+    choice: {"options":["胸を張っていいと言う","外套の話にする"],"branches":[[{"who":"ルーデウス","text":"……張れてますよ、十分。シルフィは、僕が知っている誰よりも強くなりました。","face":"smile"},{"who":"シルフィエット","text":"……もう。そういうこと、真顔で言わないでよ。","face":"dere","fx":{"mo":"sway","se":"emoHeart"}},{"who":"シルフィエット","text":"……ほら、できた。今度は破かないでね。","face":"smile"}],[{"who":"ルーデウス","text":"……張れてますよ。外套も、前より丈夫になりました。","face":"smile"},{"who":"シルフィエット","text":"あ、ごまかした。ルディ、耳が赤いよ。","face":"smile"},{"who":"シルフィエット","text":"……ほら、できた。今度は破かないでね。","face":"smile"}]],"bonds":[{"a":"rudeus","b":"sylphiette","n":5},{"a":"rudeus","b":"sylphiette","n":2}]},
   },
   "rudeus+sylphiette:A": {
     title: "ルーデウス × シルフィエット　A", chapter: 11,
@@ -4620,13 +4774,8 @@ export const SUPPORT_SCENES: Record<string, Scene> = {
       {"who":"ルーデウス","text":"先生ですから。","face":"smile"},
       {"who":"ロキシー","text":"あなたが、あちこちで「先生が」「先生は」と言いふらすからです。","face":"angry"},
       {"who":"ロキシー","text":"ハンナさんにまで呼ばれては落ち着きません。鍋の先生ではないのですよ。","face":"normal"},
-      {"who":"ルーデウス","text":"では、やめましょうか。今日から「ロキシーさん」で。","face":"normal"},
-      {"who":"ロキシー","text":"…………。","face":"sad"},
-      {"who":"ロキシー","text":"……いえ。急に変えると、子どもたちが混乱します。教育上よくありません。","face":"normal"},
-      {"who":"ルーデウス","text":"（帽子のつばが、さっきより深く下がっている。……嬉しいんだな）","face":"smile"},
-      {"who":"トト","text":"先生ー！ 字の授業、今日もある？","face":"normal"},
-      {"who":"ロキシー","text":"……ええ、ありますよ。お昼のあと、焚き火の前に集まってください。","face":"smile"},
     ],
+    choice: {"options":["呼び方を変えると言う","先生のままでいる"],"branches":[[{"who":"ルーデウス","text":"では、やめましょうか。今日から「ロキシーさん」で。","face":"normal"},{"who":"ロキシー","text":"…………。","face":"sad"},{"who":"ロキシー","text":"……いえ。急に変えると、子どもたちが混乱します。教育上よくありません。","face":"normal"},{"who":"ルーデウス","text":"（帽子のつばが、さっきより深く下がっている。……嬉しいんだな）","face":"smile"},{"who":"トト","text":"先生ー！ 字の授業、今日もある？","face":"normal"},{"who":"ロキシー","text":"……ええ、ありますよ。お昼のあと、焚き火の前に集まってください。","face":"smile"}],[{"who":"ルーデウス","text":"でも、やめません。僕にとって先生は、ずっと先生ですから。","face":"smile"},{"who":"ロキシー","text":"……そういうことを、井戸の前で堂々と言わないでください。","face":"dere","fx":{"mo":"sway","se":"emoHeart"}},{"who":"ルーデウス","text":"（帽子のつばを引き下げて、顔を隠してしまった。……嬉しいんだな）","face":"smile"},{"who":"トト","text":"先生ー！ 字の授業、今日もある？","face":"normal"},{"who":"ロキシー","text":"……ええ、ありますよ。お昼のあと、焚き火の前に集まってください。","face":"smile"}]],"bonds":[{"a":"rudeus","b":"roxy","n":3},{"a":"rudeus","b":"roxy","n":5}]},
   },
   "roxy+rudeus:B": {
     title: "ルーデウス × ロキシー　B", chapter: 11,
@@ -4687,11 +4836,8 @@ export const SUPPORT_SCENES: Record<string, Scene> = {
       {"who":"エリス","text":"魔物の声がするたびに、怖くて。あんたが目を覚まさなかったらって。","face":"sad"},
       {"who":"エリス","text":"だから決めたの。誰が来ても、全部斬れるくらい強くなるって。","face":"angry"},
       {"who":"エリス","text":"……あたしが強くなったのは、あんたを守るためよ。悪い！？","face":"angry"},
-      {"who":"ルーデウス","text":"悪くないです。……ありがとうございます、エリス。","face":"smile"},
-      {"who":"エリス","text":"お、お礼なんかいらないわよ！ ほら、立ちなさい。あと十本！","face":"angry"},
-      {"who":"ルーデウス","text":"（照れ隠しで十本増えた。……でも、なんだか嬉しい）","face":"sad"},
-      {"who":"エリス","text":"……あんたが倒れたら、あたしが運んであげる。だから安心して転がりなさい。","face":"dere"},
     ],
+    choice: {"options":["お礼を言う","僕も強くなると言う"],"branches":[[{"who":"ルーデウス","text":"悪くないです。……ありがとうございます、エリス。","face":"smile"},{"who":"エリス","text":"お、お礼なんかいらないわよ！","face":"angry"},{"who":"エリス","text":"ほら、立ちなさい。あと十本！","face":"angry"},{"who":"ルーデウス","text":"（照れ隠しで十本増えた。……でも、なんだか嬉しい）","face":"sad"},{"who":"エリス","text":"……あんたが倒れたら、あたしが運んであげる。だから安心して転がりなさい。","face":"dere"}],[{"who":"ルーデウス","text":"悪くないです。でも、守られてばかりは嫌なので。僕も、エリスの背中を守れるくらいになります。","face":"normal"},{"who":"エリス","text":"……生意気。十年早いわよ。","face":"dere","fx":{"mo":"sway"}},{"who":"エリス","text":"ほら、立ちなさい。あと十本！","face":"angry"},{"who":"ルーデウス","text":"（照れ隠しで十本増えた。……でも、なんだか嬉しい）","face":"sad"},{"who":"エリス","text":"……あんたが倒れたら、あたしが運んであげる。だから安心して転がりなさい。","face":"dere"}]],"bonds":[{"a":"rudeus","b":"eris","n":5},{"a":"rudeus","b":"eris","n":3}]},
   },
   "eris+rudeus:A": {
     title: "ルーデウス × エリス　A", chapter: 11,
@@ -4735,13 +4881,8 @@ export const SUPPORT_SCENES: Record<string, Scene> = {
       {"who":"サラ","text":"肘が下がってる。肩に力が入りすぎ。息は吐きながら離す。……そう。もう一回。","face":"normal"},
       {"who":"","text":"二本目の矢は、的の端をかすめた。"},
       {"who":"サラ","text":"上等。初日でかすめたなら、筋はいいほう。","face":"normal"},
-      {"who":"ルーデウス","text":"教え方がうまいんですよ。","face":"smile"},
-      {"who":"サラ","text":"知ってる。前のパーティで、新入りに弓を教えてたのは、あたしだったから。","face":"normal"},
-      {"who":"","text":"そこで、サラの言葉が途切れた。弦に添えた指が、しばらく動かなかった。"},
-      {"who":"サラ","text":"……鏃、削り直したら持ってきて。十本は授業料。残りは、ちゃんと使うから。","face":"normal"},
-      {"who":"ルーデウス","text":"はい、サラさん。また教えてもらえますか。","face":"smile"},
-      {"who":"サラ","text":"鏃の出来しだいね。","face":"smile"},
     ],
+    choice: {"options":["教え方を褒める","腕前を自慢する"],"branches":[[{"who":"ルーデウス","text":"教え方がうまいんですよ。","face":"smile"},{"who":"サラ","text":"知ってる。前のパーティで、新入りに弓を教えてたのは、あたしだったから。","face":"normal"},{"who":"","text":"そこで、サラの言葉が途切れた。弦に添えた指が、しばらく動かなかった。"},{"who":"サラ","text":"……鏃、削り直したら持ってきて。十本は授業料。残りは、ちゃんと使うから。","face":"normal"},{"who":"ルーデウス","text":"はい、サラさん。また教えてもらえますか。","face":"smile"},{"who":"サラ","text":"鏃の出来しだいね。","face":"smile"}],[{"who":"ルーデウス","text":"才能ですかね。","face":"smile"},{"who":"サラ","text":"三歩手前から始まった人が言う？ ……ほら、肘がまた下がってる。","face":"normal","fx":{"se":"emoTumble"}},{"who":"ルーデウス","text":"（調子に乗ったとたんに見抜かれた）","face":"sad"},{"who":"サラ","text":"……鏃、削り直したら持ってきて。十本は授業料。残りは、ちゃんと使うから。","face":"normal"},{"who":"ルーデウス","text":"はい、サラさん。また教えてもらえますか。","face":"smile"},{"who":"サラ","text":"鏃の出来しだいね。","face":"smile"}]],"bonds":[{"a":"rudeus","b":"sara","n":5},{"a":"rudeus","b":"sara","n":2}]},
   },
   "rudeus+sara:B": {
     title: "ルーデウス × サラ　B", chapter: 11,
@@ -4815,9 +4956,8 @@ export const SUPPORT_SCENES: Record<string, Scene> = {
       {"who":"リニア","text":"……しょうがないな。ちょっと待ってて。","face":"normal"},
       {"who":"","text":"リニアは荷車へ戻り、行商と何やら言い合った。やがて銀貨一枚を指で弾いて戻ってくる。"},
       {"who":"リニア","text":"取り返してきた。次から買い物は、あたしを通すこと。手数料は、ご飯一回でいいよ。","face":"smile"},
-      {"who":"ルーデウス","text":"……ありがとうございます、リニアさん。手数料、高くないですか。","face":"smile"},
-      {"who":"リニア","text":"坊ちゃん相場だよ。","face":"smile"},
     ],
+    choice: {"options":["お礼を言う","値切り方を教わる"],"branches":[[{"who":"ルーデウス","text":"……ありがとうございます、リニアさん。手数料、高くないですか。","face":"smile"},{"who":"リニア","text":"坊ちゃん相場だよ。","face":"smile"}],[{"who":"ルーデウス","text":"ありがとうございます、リニアさん。……次は自分で値切れるように、やり方を教えてもらえますか。","face":"normal"},{"who":"リニア","text":"だめニャ。坊ちゃんが値切れるようになったら、手数料が入らなくなる。","face":"angry","fx":{"mo":"recoil"}},{"who":"ルーデウス","text":"（商売の匂いのする理由で断られた）","face":"sad"}]],"bonds":[{"a":"rudeus","b":"linia","n":5},{"a":"rudeus","b":"linia","n":3}]},
   },
   "linia+rudeus:B": {
     title: "ルーデウス × リニア　B", chapter: 11,
@@ -4877,12 +5017,8 @@ export const SUPPORT_SCENES: Record<string, Scene> = {
       {"who":"プルセナ","text":"うそ。あと二本ある。袋のふくらみで分かる。","face":"normal"},
       {"who":"ルーデウス","text":"……どうして分かるんですか。","face":"sad"},
       {"who":"プルセナ","text":"食べ物のことは、だいたい分かる。","face":"smile"},
-      {"who":"ルーデウス","text":"一本は僕のお昼です。もう一本はトトの分なので、あげられません。","face":"normal"},
-      {"who":"プルセナ","text":"…………。","face":"normal"},
-      {"who":"プルセナ","text":"……じゃあ、それはいい。ちびの分は、取らない。","face":"normal"},
-      {"who":"ルーデウス","text":"（食いしん坊だけど、子どもの分には手を出さないのか）","face":"smile"},
-      {"who":"プルセナ","text":"その代わり、晩ごはんは隣に座る。おかずが余ったら、ちょうだい。","face":"smile"},
     ],
+    choice: {"options":["お昼の分をあげる","わけを話して断る"],"branches":[[{"who":"ルーデウス","text":"……一本はトトの分です。でも、僕のお昼の分なら、どうぞ。","face":"smile"},{"who":"プルセナ","text":"……いいの？ ルーデウスのお昼、なくなるの。","face":"smile","fx":{"mo":"hop"}},{"who":"ルーデウス","text":"（言いながら、もう受け取っている）","face":"sad"},{"who":"プルセナ","text":"……ちびの分は、取らない。それは、ちゃんと分かってるの。","face":"normal"},{"who":"ルーデウス","text":"（食いしん坊だけど、子どもの分には手を出さないのか）","face":"smile"},{"who":"プルセナ","text":"その代わり、晩ごはんは隣に座る。おかずが余ったら、ちょうだい。","face":"smile"}],[{"who":"ルーデウス","text":"一本は僕のお昼です。もう一本はトトの分なので、あげられません。","face":"normal"},{"who":"プルセナ","text":"…………。","face":"normal"},{"who":"プルセナ","text":"……じゃあ、それはいい。ちびの分は、取らない。","face":"normal"},{"who":"ルーデウス","text":"（食いしん坊だけど、子どもの分には手を出さないのか）","face":"smile"},{"who":"プルセナ","text":"その代わり、晩ごはんは隣に座る。おかずが余ったら、ちょうだい。","face":"smile"}]],"bonds":[{"a":"rudeus","b":"pursena","n":5},{"a":"rudeus","b":"pursena","n":3}]},
   },
   "pursena+rudeus:B": {
     title: "ルーデウス × プルセナ　B", chapter: 11,
@@ -4961,13 +5097,8 @@ export const SUPPORT_SCENES: Record<string, Scene> = {
       {"who":"アリエル","text":"長い卓の端に、私が一人。笑ってくれる人も、取り合いをする人もいない。","face":"sad"},
       {"who":"アリエル","text":"誰が、いつ私を見限るか。食事の間も、それを数えていました。","face":"sad"},
       {"who":"アリエル","text":"シルフィとルークがいなければ、とうに笑い方を忘れていたでしょうね。","face":"sad"},
-      {"who":"ルーデウス","text":"……ここでは、毒見は要りませんよ。作ったのはハンナさんですし。","face":"normal"},
-      {"who":"ルーデウス","text":"取り合いならできます。朝のパンの最後の一個は、たいてい戦争です。","face":"smile"},
-      {"who":"アリエル","text":"……ふふ。王女が参戦してもよろしいのかしら。","face":"smile"},
-      {"who":"ルーデウス","text":"トトとエリスは手強いですよ。","face":"smile"},
-      {"who":"アリエル","text":"……今のは、王女の弱音ではありません。スープが温かくて、口が滑っただけ。","face":"dere"},
-      {"who":"ルーデウス","text":"分かってます。僕はスープの話しか聞いていません。","face":"smile"},
     ],
+    choice: {"options":["ここの食卓に誘う","黙って隣で食べる"],"branches":[[{"who":"ルーデウス","text":"……ここでは、毒見は要りませんよ。作ったのはハンナさんですし。","face":"normal"},{"who":"ルーデウス","text":"取り合いならできます。朝のパンの最後の一個は、たいてい戦争です。","face":"smile"},{"who":"アリエル","text":"……ふふ。王女が参戦してもよろしいのかしら。","face":"smile"},{"who":"ルーデウス","text":"トトとエリスは手強いですよ。","face":"smile"},{"who":"アリエル","text":"……今のは、王女の弱音ではありません。スープが温かくて、口が滑っただけ。","face":"dere"},{"who":"ルーデウス","text":"分かってます。僕はスープの話しか聞いていません。","face":"smile"}],[{"who":"","text":"ルーデウスは自分の椀にもスープをよそい、黙ってアリエルの隣に腰を下ろした。"},{"who":"アリエル","text":"……あら。おかわりの共犯者ですわね。","face":"smile"},{"who":"ルーデウス","text":"冷める前に飲みましょう。ここのスープは、温かいうちが一番です。","face":"smile"},{"who":"アリエル","text":"……今のは、王女の弱音ではありません。スープが温かくて、口が滑っただけ。","face":"dere"},{"who":"ルーデウス","text":"分かってます。僕はスープの話しか聞いていません。","face":"smile"}]],"bonds":[{"a":"rudeus","b":"ariel","n":5},{"a":"rudeus","b":"ariel","n":3}]},
   },
   "ariel+rudeus:A": {
     title: "ルーデウス × アリエル　A", chapter: 11,
@@ -5050,7 +5181,9 @@ export const WIFE_TALKS: WifeTalk[] = [
       {"who":"ロキシー","text":"わたしが行ったときには、もう自分で。あの子が特別すぎるだけです。わたしたちは悪くありません。","face":"normal"},
       {"who":"エリス","text":"……そうよね。悪くないわよね、大先生。","face":"smile"},
       {"who":"ロキシー","text":"……もう、それでいいです。","face":"sad"},
+      {"who":"","text":"そこへ、水桶を提げたルーデウスが通りかかった。石板の前で頭を抱える二人を見て、足が止まる。"},
     ],
+    choice: {"options":["コツを教える","そっとしておく"],"branches":[[{"who":"ルーデウス","text":"エリス、剣を振る前に息を整えるでしょう。あれと同じです。お腹の奥に、熱いのを一つ置く感じで。","face":"smile"},{"who":"エリス","text":"……お腹の奥に、熱いの。……あ。手が、ちょっとあったかい！","face":"normal","fx":{"mo":"hop","se":"emoIdea"}},{"who":"ロキシー","text":"その説明、いただきます。剣士向けの教え方として、手帳に書いておきましょう。","face":"smile"},{"who":"ロキシー","text":"……悔しいですが、教え子に教わるのも、悪くありませんね。","face":"dere"}],[{"who":"ルーデウス","text":"（並んで同じことで悩んでいる。……邪魔をしないほうがいい気がする）","face":"normal"},{"who":"","text":"水桶の音を立てないように、ルーデウスは回れ右をした。背中のほうから「ふわっと！」「だから何よそれ！」という声が追いかけてきた。"}]],"bonds":[{"a":"eris","b":"roxy","n":5},{"a":"eris","b":"roxy","n":3}]},
   } },
   { id: "wife.03", no: 3, group: "シルフィエット×ロキシー", members: ["sylphiette","roxy"], need: 2, common: false, scene: {
     title: "幼いころの答え合わせ", chapter: 11,
@@ -5141,16 +5274,8 @@ export const WIFE_TALKS: WifeTalk[] = [
       {"who":"","text":"通りかかったルーデウスが、そっと引き返そうとした。"},
       {"who":"リニア","text":"坊ちゃん！ どっち！","face":"angry"},
       {"who":"プルセナ","text":"ルーデウス。どっち。","face":"normal"},
-      {"who":"ルーデウス","text":"……ええと。僕のお小遣いが残るほうで、お願いします。","face":"sad"},
-      {"who":"リニア","text":"……それ、どっちに転んでも残らないよ。","face":"sad"},
-      {"who":"ルーデウス","text":"（知ってました）","face":"sad"},
-      {"who":"プルセナ","text":"……じゃあ、半分こ。お財布も、半分こなの。","face":"normal"},
-      {"who":"リニア","text":"半分こ……。あたしの半分で仕入れて、プルセナの半分で肉を焼いて……","face":"normal"},
-      {"who":"リニア","text":"……売る？ 焼いた肉を、市で売る？ 屋台ニャ！","face":"smile"},
-      {"who":"プルセナ","text":"売れ残ったら、食べていい？","face":"smile"},
-      {"who":"リニア","text":"売れ残りは、まかない！ よし決まり！ 相棒、屋台の名前を考えるよ！","face":"smile"},
-      {"who":"","text":"二人は肩を組んで駆けていった。ルーデウスのお小遣いの話は、どこかへ行ってしまった。"},
     ],
+    choice: {"options":["お小遣いの話をする","二人に任せる"],"branches":[[{"who":"ルーデウス","text":"……ええと。僕のお小遣いが残るほうで、お願いします。","face":"sad"},{"who":"リニア","text":"……それ、どっちに転んでも残らないよ。","face":"sad"},{"who":"ルーデウス","text":"（知ってました）","face":"sad"},{"who":"プルセナ","text":"……じゃあ、半分こ。お財布も、半分こなの。","face":"normal"},{"who":"リニア","text":"半分こ……。あたしの半分で仕入れて、プルセナの半分で肉を焼いて……","face":"normal"},{"who":"リニア","text":"……売る？ 焼いた肉を、市で売る？ 屋台ニャ！","face":"smile"},{"who":"プルセナ","text":"売れ残ったら、食べていい？","face":"smile"},{"who":"リニア","text":"売れ残りは、まかない！ よし決まり！ 相棒、屋台の名前を考えるよ！","face":"smile"},{"who":"","text":"二人は肩を組んで駆けていった。ルーデウスのお小遣いの話は、どこかへ行ってしまった。"}],[{"who":"ルーデウス","text":"……お財布の話なら、二人で決めたほうがいいと思います。相棒なんですから。","face":"smile"},{"who":"リニア","text":"……相棒。","face":"normal","fx":{"se":"emoQuestion"}},{"who":"プルセナ","text":"……相棒は、取り合わないの。","face":"normal"},{"who":"プルセナ","text":"……じゃあ、半分こ。お財布も、半分こなの。","face":"normal"},{"who":"リニア","text":"半分こ……。あたしの半分で仕入れて、プルセナの半分で肉を焼いて……","face":"normal"},{"who":"リニア","text":"……売る？ 焼いた肉を、市で売る？ 屋台ニャ！","face":"smile"},{"who":"プルセナ","text":"売れ残ったら、食べていい？","face":"smile"},{"who":"リニア","text":"売れ残りは、まかない！ よし決まり！ 相棒、屋台の名前を考えるよ！","face":"smile"},{"who":"","text":"二人は肩を組んで駆けていった。ルーデウスのお小遣いの話は、どこかへ行ってしまった。"}]],"bonds":[{"a":"linia","b":"pursena","n":2},{"a":"linia","b":"pursena","n":5}]},
   } },
   { id: "wife.07", no: 7, group: "サラ×シルフィエット", members: ["sara","sylphiette"], need: 2, common: false, scene: {
     title: "弓と風", chapter: 11,
@@ -5571,10 +5696,8 @@ export const DATE_TALKS: DateTalk[] = [
       {"who":"","text":"天幕の角を曲がったところで、洗濯籠を抱えた子どもたちと鉢合わせした。"},
       {"who":"トト","text":"あーっ！ 雪の精が手つないでる！ ふーふだ、ふーふ！","face":"normal","fx":{"se":"emoSurprise"}},
       {"who":"シルフィエット","text":"…………。","face":"dere"},
-      {"who":"ルーデウス","text":"……放しますか？","face":"smile"},
-      {"who":"シルフィエット","text":"……放さない。もう、隠れないって決めたもん。","face":"dere"},
-      {"who":"","text":"朝日が白い髪を照らした。囃し立てる声の中を、二人はそのまま歩いていった。"},
     ],
+    choice: {"options":["放すか聞く","黙って握り直す"],"branches":[[{"who":"ルーデウス","text":"……放しますか？","face":"smile"},{"who":"シルフィエット","text":"……放さない。もう、隠れないって決めたもん。","face":"dere"},{"who":"","text":"朝日が白い髪を照らした。囃し立てる声の中を、二人はそのまま歩いていった。"}],[{"who":"","text":"ルーデウスは何も言わず、つないだ手に少しだけ力をこめた。"},{"who":"シルフィエット","text":"……ルディのそういうとこ、ずるい。……うん。もう、隠れない。","face":"dere","fx":{"mo":"sway","se":"emoHeart"}},{"who":"","text":"朝日が白い髪を照らした。囃し立てる声の中を、二人はそのまま歩いていった。"}]]},
   } },
   { id: "date.sylphiette.2", who: "sylphiette", no: 2, afterWed: 2, scene: {
     title: "ちょっとだけ、ひとりじめ", chapter: 11,
@@ -5641,9 +5764,8 @@ export const DATE_TALKS: DateTalk[] = [
       {"who":"エリス","text":"う、うるさいわね！ 加減が分からないのよ、こういうのは！","face":"angry"},
       {"who":"","text":"少し力がゆるんだ。指と指のあいだに、ためらうように指が入ってくる。"},
       {"who":"エリス","text":"……か、勘違いしないでよ。勝ったから、ごほうびをもらってるだけなんだから。","face":"dere","fx":{"mo":"sway"}},
-      {"who":"ルーデウス","text":"はい。明日も負けますね。","face":"smile"},
-      {"who":"エリス","text":"……手を抜いたら斬るわよ。本気で負けなさい。","face":"dere"},
     ],
+    choice: {"options":["明日も負けると言う","明日は勝つと言う"],"branches":[[{"who":"ルーデウス","text":"はい。明日も負けますね。","face":"smile"},{"who":"エリス","text":"……手を抜いたら斬るわよ。本気で負けなさい。","face":"dere"}],[{"who":"ルーデウス","text":"明日は僕が勝ちます。そうしたら、僕のお願いも聞いてもらいますよ。","face":"smile"},{"who":"エリス","text":"……っ、な、何をお願いする気よ！","face":"dere","fx":{"mo":"recoil","se":"emoHeart"}},{"who":"ルーデウス","text":"同じのです。稽古場から天幕まで。","face":"smile"},{"who":"エリス","text":"……それ、どっちが勝っても同じじゃない。……ばか。","face":"dere","fx":{"mo":"sway"}}]]},
   } },
   { id: "date.eris.2", who: "eris", no: 2, afterWed: 2, scene: {
     title: "あんたの隣は", chapter: 11,
@@ -5719,13 +5841,8 @@ export const DATE_TALKS: DateTalk[] = [
       {"who":"ロキシー","text":"わたしはもう、先に立って道を教える人ではありません。……隣を歩く人です。","face":"dere"},
       {"who":"ロキシー","text":"ですから、その……ここへ。半歩、前へ。","face":"dere"},
       {"who":"","text":"半歩前に出ると、肩の高さがずいぶん違った。見下ろすと、寝癖がちょうど目の前で揺れている。"},
-      {"who":"ルーデウス","text":"……隣だと、寝癖がよく見えますね。","face":"smile"},
-      {"who":"ロキシー","text":"……後ろに戻りなさい。","face":"angry"},
-      {"who":"ルーデウス","text":"嫌です。隣がいいです。","face":"smile"},
-      {"who":"ロキシー","text":"……では、井戸に着いたら、直すのを手伝ってください。水で濡らして、手で押さえて。","face":"dere"},
-      {"who":"ロキシー","text":"生徒には、とても頼めないことですから。","face":"dere"},
-      {"who":"ルーデウス","text":"（教壇の上にいた人が、今日、隣まで降りてきた。寝癖つきで）","face":"smile"},
     ],
+    choice: {"options":["寝癖をからかう","素直に喜ぶ"],"branches":[[{"who":"ルーデウス","text":"……隣だと、寝癖がよく見えますね。","face":"smile"},{"who":"ロキシー","text":"……後ろに戻りなさい。","face":"angry"},{"who":"ルーデウス","text":"嫌です。隣がいいです。","face":"smile"},{"who":"ロキシー","text":"……では、井戸に着いたら、直すのを手伝ってください。水で濡らして、手で押さえて。","face":"dere"},{"who":"ロキシー","text":"生徒には、とても頼めないことですから。","face":"dere"},{"who":"ルーデウス","text":"（教壇の上にいた人が、今日、隣まで降りてきた。寝癖つきで）","face":"smile"}],[{"who":"ルーデウス","text":"……隣、いいですね。ロキシーの声が、近くで聞こえます。","face":"smile"},{"who":"ロキシー","text":"……っ。急にそういうことを言うのは、ずるいです。","face":"dere","fx":{"mo":"back","se":"emoHeart"}},{"who":"ロキシー","text":"……では、井戸に着いたら、直すのを手伝ってください。水で濡らして、手で押さえて。","face":"dere"},{"who":"ロキシー","text":"生徒には、とても頼めないことですから。","face":"dere"},{"who":"ルーデウス","text":"（教壇の上にいた人が、今日、隣まで降りてきた。寝癖つきで）","face":"smile"}]]},
   } },
   { id: "date.roxy.2", who: "roxy", no: 2, afterWed: 2, scene: {
     title: "宿題は、生きて帰ること", chapter: 11,
@@ -5820,14 +5937,8 @@ export const DATE_TALKS: DateTalk[] = [
       {"who":"ルーデウス","text":"……今も、そう思いますか。","face":"normal"},
       {"who":"サラ","text":"分かんない。だから困ってるの。","face":"sad"},
       {"who":"サラ","text":"戦いが終わったら、あたし、また旅に出るのかなって考えたら……なんか、胸のここが痛くて。","face":"sad"},
-      {"who":"ルーデウス","text":"旅に出てもいいですよ。帰ってくる家を、ここに建てておきますから。","face":"smile"},
-      {"who":"サラ","text":"……なにそれ。待ってるってこと？","face":"angry"},
-      {"who":"ルーデウス","text":"鹿でも猪でも、持って帰ってきてください。焼くのは僕がやります。","face":"smile"},
-      {"who":"サラ","text":"……あんたが焼くと、焦げるじゃない。","face":"smile"},
-      {"who":"","text":"サラは膝の上に顎をのせて、しばらく星を見ていた。それから、ルーデウスの袖の端をつまんだ。"},
-      {"who":"サラ","text":"……じゃあ、ちょっと遠くまで狩りに行くくらいにしとく。夜には帰れるくらいの。","face":"dere"},
-      {"who":"サラ","text":"あんたがいるなら、ここが帰る場所。……一回しか言わないからね。","face":"dere"},
     ],
+    choice: {"options":["家を建てて待つ","一緒に旅に出る"],"branches":[[{"who":"ルーデウス","text":"旅に出てもいいですよ。帰ってくる家を、ここに建てておきますから。","face":"smile"},{"who":"サラ","text":"……なにそれ。待ってるってこと？","face":"angry"},{"who":"ルーデウス","text":"鹿でも猪でも、持って帰ってきてください。焼くのは僕がやります。","face":"smile"},{"who":"サラ","text":"……あんたが焼くと、焦げるじゃない。","face":"smile"},{"who":"","text":"サラは膝の上に顎をのせて、しばらく星を見ていた。それから、ルーデウスの袖の端をつまんだ。"},{"who":"サラ","text":"……じゃあ、ちょっと遠くまで狩りに行くくらいにしとく。夜には帰れるくらいの。","face":"dere"},{"who":"サラ","text":"あんたがいるなら、ここが帰る場所。……一回しか言わないからね。","face":"dere"}],[{"who":"ルーデウス","text":"じゃあ、僕も一緒に行きます。サラの行く先が、僕の行く先です。","face":"smile"},{"who":"サラ","text":"……ばか。あんたがいなくなったら、このキャンプの湯は誰が沸かすの。","face":"angry","fx":{"mo":"shake"}},{"who":"サラ","text":"……でも、ちょっと嬉しかった。","face":"smile"},{"who":"","text":"サラは膝の上に顎をのせて、しばらく星を見ていた。それから、ルーデウスの袖の端をつまんだ。"},{"who":"サラ","text":"……じゃあ、ちょっと遠くまで狩りに行くくらいにしとく。夜には帰れるくらいの。","face":"dere"},{"who":"サラ","text":"あんたがいるなら、ここが帰る場所。……一回しか言わないからね。","face":"dere"}]]},
   } },
   { id: "date.sara.3", who: "sara", no: 3, afterWed: 0, minCleared: 9, scene: {
     title: "一日だけの名前", chapter: 11,
@@ -5897,11 +6008,8 @@ export const DATE_TALKS: DateTalk[] = [
       {"who":"ギレーヌ","text":"知らずにやったなら、なおさらだ。一族の年寄りが聞いたら、宴の支度を始めるぞ。","face":"normal"},
       {"who":"","text":"ギレーヌが去ったあと、リニアは両手で顔を覆って、その場にしゃがみこんだ。尻尾だけが、地面をぱたぱた叩いている。"},
       {"who":"リニア","text":"……ずっと、からかう側だったのに。坊ちゃんのくせに……。","face":"sad"},
-      {"who":"ルーデウス","text":"念のため、もう一回やっておきますか。","face":"smile"},
-      {"who":"リニア","text":"やらない！ ……今日は、もう、やらない。","face":"angry"},
-      {"who":"リニア","text":"……明日の分は、取っといて。","face":"dere"},
-      {"who":"ルーデウス","text":"（からかう側とからかわれる側が、一日に何回入れ替わるんだろう。……悪くない）","face":"smile"},
     ],
+    choice: {"options":["もう一回と言う","頭を撫でる"],"branches":[[{"who":"ルーデウス","text":"念のため、もう一回やっておきますか。","face":"smile"},{"who":"リニア","text":"やらない！ ……今日は、もう、やらない。","face":"angry"},{"who":"リニア","text":"……明日の分は、取っといて。","face":"dere"},{"who":"ルーデウス","text":"（からかう側とからかわれる側が、一日に何回入れ替わるんだろう。……悪くない）","face":"smile"}],[{"who":"","text":"ルーデウスはしゃがんで、リニアの頭をそっと撫でた。耳が、ぺたりと寝た。"},{"who":"リニア","text":"……それも、ずるいニャ。撫でるのは、匂いつけより、もっと……。","face":"dere","fx":{"mo":"sway","se":"emoHeart"}},{"who":"リニア","text":"……明日も、やって。","face":"dere"},{"who":"ルーデウス","text":"（からかう側とからかわれる側が、一日に何回入れ替わるんだろう。……悪くない）","face":"smile"}]]},
   } },
   { id: "date.linia.2", who: "linia", no: 2, afterWed: 2, scene: {
     title: "番長の看板", chapter: 11,
@@ -5989,12 +6097,8 @@ export const DATE_TALKS: DateTalk[] = [
       {"who":"ルーデウス","text":"（よく見ると、尻尾がずっと揺れている）","face":"normal"},
       {"who":"ルーデウス","text":"……それで、僕は何をすればいいんですか。","face":"smile"},
       {"who":"プルセナ","text":"……ほめて。","face":"dere"},
-      {"who":"ルーデウス","text":"えらいです。すごいです。こんな大きな猪、僕には一生とれません。","face":"smile"},
-      {"who":"プルセナ","text":"……もっと。頭のとこ。","face":"dere"},
-      {"who":"","text":"差し出された頭を撫でると、プルセナは目を細めた。尻尾の揺れが、さらに大きくなった。"},
-      {"who":"プルセナ","text":"……満足。明日も、とってくるの。","face":"dere"},
-      {"who":"ルーデウス","text":"（毎日猪が届いたら、キャンプが肉で埋まる）","face":"sad"},
     ],
+    choice: {"options":["たくさんほめる","ひとことでほめる"],"branches":[[{"who":"ルーデウス","text":"えらいです。すごいです。こんな大きな猪、僕には一生とれません。","face":"smile"},{"who":"プルセナ","text":"……もっと。頭のとこ。","face":"dere"},{"who":"","text":"差し出された頭を撫でると、プルセナは目を細めた。尻尾の揺れが、さらに大きくなった。"},{"who":"プルセナ","text":"……満足。明日も、とってくるの。","face":"dere"},{"who":"ルーデウス","text":"（毎日猪が届いたら、キャンプが肉で埋まる）","face":"sad"}],[{"who":"ルーデウス","text":"……プルセナは、自慢のお嫁さんです。","face":"smile"},{"who":"プルセナ","text":"……っ。それ、猪より、ずっと大きいの。","face":"dere","fx":{"mo":"hop","se":"emoHeart"}},{"who":"プルセナ","text":"……でも、頭のとこも。","face":"dere"},{"who":"","text":"差し出された頭を撫でると、プルセナは目を細めた。尻尾の揺れが、さらに大きくなった。"},{"who":"プルセナ","text":"……満足。明日も、とってくるの。","face":"dere"},{"who":"ルーデウス","text":"（毎日猪が届いたら、キャンプが肉で埋まる）","face":"sad"}]]},
   } },
   { id: "date.pursena.2", who: "pursena", no: 2, afterWed: 2, scene: {
     title: "においのちがい", chapter: 11,
@@ -6102,14 +6206,8 @@ export const DATE_TALKS: DateTalk[] = [
       {"who":"アリエル","text":"……雲が、動いていますわ。当たり前のことなのに、ずっと見ていなかった。","face":"normal"},
       {"who":"アリエル","text":"シルフィとは、王宮の庭の奥で、こうして寝転がったことがあるの。あの子が、こっそり連れ出してくれて。","face":"normal"},
       {"who":"アリエル","text":"……あの子と話すときのあなたは、肩の力が抜けているわね。昔からの仲だから。","face":"sad"},
-      {"who":"ルーデウス","text":"……やきもちですか。","face":"normal"},
-      {"who":"アリエル","text":"ち、違います。王族は、やきもちなど焼きません。……少し、うらやましいだけ。","face":"angry"},
-      {"who":"ルーデウス","text":"じゃあ、今日一日、アリエルの予定は僕が預かります。最初の予定は、昼寝です。","face":"smile"},
-      {"who":"アリエル","text":"……ふふ。それなら、枕が要りますわね。","face":"dere"},
-      {"who":"","text":"","cg":"ev_ariel_nap"},
-      {"who":"","text":"小さな頭が、遠慮がちにルーデウスの肩にのった。しばらくすると、規則正しい寝息が聞こえはじめた。"},
-      {"who":"ルーデウス","text":"（王女の休日、予定どおり進行中）","face":"smile"},
     ],
+    choice: {"options":["やきもちか聞く","ここを二人の場所にする"],"branches":[[{"who":"ルーデウス","text":"……やきもちですか。","face":"normal"},{"who":"アリエル","text":"ち、違います。王族は、やきもちなど焼きません。……少し、うらやましいだけ。","face":"angry"},{"who":"ルーデウス","text":"じゃあ、今日一日、アリエルの予定は僕が預かります。最初の予定は、昼寝です。","face":"smile"},{"who":"アリエル","text":"……ふふ。それなら、枕が要りますわね。","face":"dere"},{"who":"","text":"","cg":"ev_ariel_nap"},{"who":"","text":"小さな頭が、遠慮がちにルーデウスの肩にのった。しばらくすると、規則正しい寝息が聞こえはじめた。"},{"who":"ルーデウス","text":"（王女の休日、予定どおり進行中）","face":"smile"}],[{"who":"ルーデウス","text":"……なら、この草の上は、アリエルと僕の場所にしましょう。王宮の庭の続きです。","face":"smile"},{"who":"アリエル","text":"……ずるい方。やきもちを焼く前に、取り上げてしまうのね。","face":"dere","fx":{"mo":"sway","se":"emoHeart"}},{"who":"ルーデウス","text":"じゃあ、今日一日、アリエルの予定は僕が預かります。最初の予定は、昼寝です。","face":"smile"},{"who":"アリエル","text":"……ふふ。それなら、枕が要りますわね。","face":"dere"},{"who":"","text":"","cg":"ev_ariel_nap"},{"who":"","text":"小さな頭が、遠慮がちにルーデウスの肩にのった。しばらくすると、規則正しい寝息が聞こえはじめた。"},{"who":"ルーデウス","text":"（王女の休日、予定どおり進行中）","face":"smile"}]]},
   } },
   { id: "date.ariel.3", who: "ariel", no: 3, afterWed: 0, minCleared: 9, scene: {
     title: "玉座の隣に", chapter: 11,
@@ -6155,17 +6253,8 @@ export const DAILY_TALKS: DailyTalk[] = [
       {"who":"ハンナ","text":"土がついてるんだよ！","face":"normal"},
       {"who":"","text":"半刻後。鍋の中では、何色とも言えないものが煮えていた。"},
       {"who":"エリス","text":"できたわ！ 味見して、ルーデウス！","face":"smile","fx":{"mo":"hop"}},
-      {"who":"ルーデウス","text":"……僕から、ですか。","face":"sad"},
-      {"who":"ギレーヌ","text":"貸せ。","face":"normal"},
-      {"who":"","text":"ギレーヌは椀を受け取り、黙ってひと口すすった。耳がぴくりと動いた。"},
-      {"who":"ギレーヌ","text":"……食える。","face":"normal","fx":{"mo":"nod"}},
-      {"who":"エリス","text":"ほらね！","face":"smile"},
-      {"who":"ギレーヌ","text":"私は、生の肉でも腹を壊さない。","face":"normal"},
-      {"who":"ルーデウス","text":"（それは、褒め言葉に入るんだろうか）","face":"normal"},
-      {"who":"ハンナ","text":"……しかたないね。塩と香草で、あたしがなんとかするよ。お嬢ちゃん、次は皮むきからだ。","face":"normal"},
-      {"who":"エリス","text":"……分かったわよ。剣で、むいてみせるわ。","face":"angry"},
-      {"who":"ハンナ","text":"包丁でだよ！","face":"normal","fx":{"se":"emoTumble"}},
     ],
+    choice: {"options":["覚悟を決めて味見する","ためらう"],"branches":[[{"who":"ルーデウス","text":"……いただきます。","face":"normal"},{"who":"","text":"ひと口すすると、芋と土と何かが、順番に舌の上で名乗りを上げた。","fx":{"se":"emoImpact"}},{"who":"ルーデウス","text":"……食べられなくは、ないです。","face":"sad","fx":{"mo":"sink"}},{"who":"エリス","text":"でしょ！ ギレーヌも食べてみなさいよ！","face":"smile"},{"who":"ギレーヌ","text":"貸せ。","face":"normal"},{"who":"","text":"ギレーヌは椀を受け取り、黙ってひと口すすった。耳がぴくりと動いた。"},{"who":"ギレーヌ","text":"……食える。","face":"normal","fx":{"mo":"nod"}},{"who":"エリス","text":"ほらね！","face":"smile"},{"who":"ギレーヌ","text":"私は、生の肉でも腹を壊さない。","face":"normal"},{"who":"ルーデウス","text":"（それは、褒め言葉に入るんだろうか）","face":"normal"},{"who":"ハンナ","text":"……しかたないね。塩と香草で、あたしがなんとかするよ。お嬢ちゃん、次は皮むきからだ。","face":"normal"},{"who":"エリス","text":"……分かったわよ。剣で、むいてみせるわ。","face":"angry"},{"who":"ハンナ","text":"包丁でだよ！","face":"normal","fx":{"se":"emoTumble"}}],[{"who":"ルーデウス","text":"……僕から、ですか。","face":"sad"},{"who":"ギレーヌ","text":"貸せ。","face":"normal"},{"who":"","text":"ギレーヌは椀を受け取り、黙ってひと口すすった。耳がぴくりと動いた。"},{"who":"ギレーヌ","text":"……食える。","face":"normal","fx":{"mo":"nod"}},{"who":"エリス","text":"ほらね！","face":"smile"},{"who":"ギレーヌ","text":"私は、生の肉でも腹を壊さない。","face":"normal"},{"who":"ルーデウス","text":"（それは、褒め言葉に入るんだろうか）","face":"normal"},{"who":"ハンナ","text":"……しかたないね。塩と香草で、あたしがなんとかするよ。お嬢ちゃん、次は皮むきからだ。","face":"normal"},{"who":"エリス","text":"……分かったわよ。剣で、むいてみせるわ。","face":"angry"},{"who":"ハンナ","text":"包丁でだよ！","face":"normal","fx":{"se":"emoTumble"}}]],"bonds":[{"a":"rudeus","b":"eris","n":3},null]},
   } },
   { id: "daily.02", no: 2, minCleared: 1, members: ["ruijerd","eris","rudeus"], skipAbsent: false, scene: {
     title: "ルイジェルド見張り隊", chapter: 11,
@@ -6209,16 +6298,8 @@ export const DAILY_TALKS: DailyTalk[] = [
       {"who":"","text":"パウロが片足で跳ねながら、湯船のまわりを三周した。","fx":{"se":"emoSurprise"}},
       {"who":"エリス","text":"あはは！ 一番に入って、一番に逃げたわ！","face":"smile"},
       {"who":"パウロ","text":"笑うなよ！ 煮えるかと思ったぞ！","face":"angry","fx":{"mo":"shake"}},
-      {"who":"","text":"ギレーヌは黙って尻尾の先を湯につけ、すぐに引っこめた。毛が逆立っていた。"},
-      {"who":"ギレーヌ","text":"ルーデウス。水を足せ。","face":"normal"},
-      {"who":"ルーデウス","text":"はい。","face":"sad"},
-      {"who":"","text":"しばらくして。四人は湯船の縁に並んで腰かけ、ズボンの裾をまくって足をひたしていた。"},
-      {"who":"パウロ","text":"……ああ、極楽だ。ルディ、これ、キャンプのみんなにも使わせてやれ。","face":"smile"},
-      {"who":"ルーデウス","text":"そのつもりです。午前は女の人、午後は男の人で。","face":"smile"},
-      {"who":"ハンナ","text":"いい心がけだよ、坊や。でもね、洗濯桶の水まで温めたのは誰だい！","face":"normal"},
-      {"who":"ルーデウス","text":"（……しまった。桶の水まで湯気が立ってる）","face":"sad"},
-      {"who":"ハンナ","text":"まあいいさ。お湯の洗濯は汚れがよく落ちる。明日もやっとくれ。","face":"normal"},
     ],
+    choice: {"options":["父さまに謝る","一緒に笑う"],"branches":[[{"who":"ルーデウス","text":"すみません、父さま。冷ましてから呼ぶべきでした。","face":"sad"},{"who":"パウロ","text":"……いや、いい。一番に入りたがった俺が悪い。お前に謝られると、調子が狂うな。","face":"smile"},{"who":"","text":"ギレーヌは黙って尻尾の先を湯につけ、すぐに引っこめた。毛が逆立っていた。"},{"who":"ギレーヌ","text":"ルーデウス。水を足せ。","face":"normal"},{"who":"ルーデウス","text":"はい。","face":"sad"},{"who":"","text":"しばらくして。四人は湯船の縁に並んで腰かけ、ズボンの裾をまくって足をひたしていた。"},{"who":"パウロ","text":"……ああ、極楽だ。ルディ、これ、キャンプのみんなにも使わせてやれ。","face":"smile"},{"who":"ルーデウス","text":"そのつもりです。午前は女の人、午後は男の人で。","face":"smile"},{"who":"ハンナ","text":"いい心がけだよ、坊や。でもね、洗濯桶の水まで温めたのは誰だい！","face":"normal"},{"who":"ルーデウス","text":"（……しまった。桶の水まで湯気が立ってる）","face":"sad"},{"who":"ハンナ","text":"まあいいさ。お湯の洗濯は汚れがよく落ちる。明日もやっとくれ。","face":"normal"}],[{"who":"ルーデウス","text":"……ふふっ。父さま、三周しましたよ。","face":"smile","fx":{"mo":"hop"}},{"who":"パウロ","text":"数えるな！ ……ったく、親子そろって薄情だな。","face":"angry"},{"who":"パウロ","text":"……まあ、お前がそうやって笑うのは、久しぶりに見た気がするよ。","face":"smile"},{"who":"","text":"ギレーヌは黙って尻尾の先を湯につけ、すぐに引っこめた。毛が逆立っていた。"},{"who":"ギレーヌ","text":"ルーデウス。水を足せ。","face":"normal"},{"who":"ルーデウス","text":"はい。","face":"sad"},{"who":"","text":"しばらくして。四人は湯船の縁に並んで腰かけ、ズボンの裾をまくって足をひたしていた。"},{"who":"パウロ","text":"……ああ、極楽だ。ルディ、これ、キャンプのみんなにも使わせてやれ。","face":"smile"},{"who":"ルーデウス","text":"そのつもりです。午前は女の人、午後は男の人で。","face":"smile"},{"who":"ハンナ","text":"いい心がけだよ、坊や。でもね、洗濯桶の水まで温めたのは誰だい！","face":"normal"},{"who":"ルーデウス","text":"（……しまった。桶の水まで湯気が立ってる）","face":"sad"},{"who":"ハンナ","text":"まあいいさ。お湯の洗濯は汚れがよく落ちる。明日もやっとくれ。","face":"normal"}]],"bonds":[{"a":"rudeus","b":"paul","n":2},{"a":"rudeus","b":"paul","n":4}]},
   } },
   { id: "daily.04", no: 4, minCleared: 2, members: ["paul","rudeus","ghislaine","ruijerd"], skipAbsent: false, scene: {
     title: "夜番の親子", chapter: 11,
@@ -6258,22 +6339,8 @@ export const DAILY_TALKS: DailyTalk[] = [
       {"who":"ロキシー","text":"……同じ数ずつ、と言いました。","face":"sad"},
       {"who":"","text":"ギレーヌは指を折りはじめた。両手の指が尽きたところで、尻尾が床を叩いた。"},
       {"who":"ギレーヌ","text":"……指が、足りない。","face":"angry"},
-      {"who":"ルーデウス","text":"十二本を、三つの山に分けてみましょう。一本ずつ配っていって――","face":"normal"},
-      {"who":"ギレーヌ","text":"配る。……一、二、三。一、二、三。","face":"normal"},
-      {"who":"ギレーヌ","text":"四本だ。","face":"smile"},
-      {"who":"ロキシー","text":"正解です！","face":"smile"},
-      {"who":"エリス","text":"あたしも分かってたわよ！ 言わなかっただけ！","face":"angry"},
-      {"who":"","text":"天幕の入口から、トトが顔をのぞかせた。"},
-      {"who":"トト","text":"先生ー、字の授業まだ？ ……あれ、ギレーヌ姉ちゃんたちも習ってるの？","face":"normal"},
-      {"who":"ギレーヌ","text":"……そうだ。","face":"normal"},
-      {"who":"トト","text":"おれ、さっきの分かったよ。四本。あと、十五本を五人で分けたら三本。","face":"normal"},
-      {"who":"エリス","text":"…………。","face":"angry"},
-      {"who":"ルーデウス","text":"（剣王と剣神流の使い手が、そろって子どもに抜かれた）","face":"smile"},
-      {"who":"ロキシー","text":"トトくん、よくできました。では、お二人。次はトトくんと勝負です。","face":"smile"},
-      {"who":"ギレーヌ","text":"……負けん。","face":"normal"},
-      {"who":"エリス","text":"剣の勝負なら、絶対に負けないのに！","face":"angry"},
-      {"who":"ロキシー","text":"わたしも剣では負けますから、おあいこですよ。","face":"smile"},
     ],
+    choice: {"options":["配り方を教える","先生に任せる"],"branches":[[{"who":"ルーデウス","text":"十二本を、三つの山に分けてみましょう。一本ずつ配っていって――","face":"normal"},{"who":"ギレーヌ","text":"配る。……一、二、三。一、二、三。","face":"normal"},{"who":"ギレーヌ","text":"四本だ。","face":"smile"},{"who":"ロキシー","text":"正解です！","face":"smile"},{"who":"エリス","text":"あたしも分かってたわよ！ 言わなかっただけ！","face":"angry"},{"who":"","text":"天幕の入口から、トトが顔をのぞかせた。"},{"who":"トト","text":"先生ー、字の授業まだ？ ……あれ、ギレーヌ姉ちゃんたちも習ってるの？","face":"normal"},{"who":"ギレーヌ","text":"……そうだ。","face":"normal"},{"who":"トト","text":"おれ、さっきの分かったよ。四本。あと、十五本を五人で分けたら三本。","face":"normal"},{"who":"エリス","text":"…………。","face":"angry"},{"who":"ルーデウス","text":"（剣王と剣神流の使い手が、そろって子どもに抜かれた）","face":"smile"},{"who":"ロキシー","text":"トトくん、よくできました。では、お二人。次はトトくんと勝負です。","face":"smile"},{"who":"ギレーヌ","text":"……負けん。","face":"normal"},{"who":"エリス","text":"剣の勝負なら、絶対に負けないのに！","face":"angry"},{"who":"ロキシー","text":"わたしも剣では負けますから、おあいこですよ。","face":"smile"}],[{"who":"ルーデウス","text":"（ここは先生の出番だ）","face":"normal"},{"who":"ロキシー","text":"ギレーヌさん。指が足りないなら、尻尾も数えに入れていいですよ。","face":"smile"},{"who":"ギレーヌ","text":"……尻尾は一本しかない。……いや、待て。足の指を使った。四本だ。","face":"normal"},{"who":"ロキシー","text":"正解です！","face":"smile"},{"who":"エリス","text":"あたしも分かってたわよ！ 言わなかっただけ！","face":"angry"},{"who":"","text":"天幕の入口から、トトが顔をのぞかせた。"},{"who":"トト","text":"先生ー、字の授業まだ？ ……あれ、ギレーヌ姉ちゃんたちも習ってるの？","face":"normal"},{"who":"ギレーヌ","text":"……そうだ。","face":"normal"},{"who":"トト","text":"おれ、さっきの分かったよ。四本。あと、十五本を五人で分けたら三本。","face":"normal"},{"who":"エリス","text":"…………。","face":"angry"},{"who":"ルーデウス","text":"（剣王と剣神流の使い手が、そろって子どもに抜かれた）","face":"smile"},{"who":"ロキシー","text":"トトくん、よくできました。では、お二人。次はトトくんと勝負です。","face":"smile"},{"who":"ギレーヌ","text":"……負けん。","face":"normal"},{"who":"エリス","text":"剣の勝負なら、絶対に負けないのに！","face":"angry"},{"who":"ロキシー","text":"わたしも剣では負けますから、おあいこですよ。","face":"smile"}]],"bonds":[{"a":"rudeus","b":"ghislaine","n":3},{"a":"rudeus","b":"roxy","n":2}]},
   } },
   { id: "daily.06", no: 6, minCleared: 3, members: ["elinalise","rudeus","paul","roxy"], skipAbsent: false, scene: {
     title: "二百年ぶんの昔話", chapter: 11,
@@ -6379,8 +6446,8 @@ export const DAILY_TALKS: DailyTalk[] = [
       {"who":"トト","text":"糸、足りなくなった！ 雪の精、もっと糸ちょうだい！","face":"normal"},
       {"who":"シルフィエット","text":"糸は風じゃ出ないよー！","face":"smile"},
       {"who":"ルイジェルド","text":"……いい丘だ。","face":"smile"},
-      {"who":"ルーデウス","text":"はい。僕の、一番好きな場所です。","face":"smile"},
     ],
+    choice: {"options":["一番好きな場所だと言う","トトの糸を手伝う"],"branches":[[{"who":"ルーデウス","text":"はい。僕の、一番好きな場所です。","face":"smile"},{"who":"シルフィエット","text":"……ボクもだよ。","face":"dere","fx":{"mo":"sway"}}],[{"who":"ルーデウス","text":"トト、糸を巻くものなら作れますよ。土魔術で、糸巻きを。","face":"smile"},{"who":"","text":"石の糸巻きは少し重かったが、トトは両手で抱えて丘を走り回った。ルイジェルドが、その後ろをゆっくりついていく。"},{"who":"ルイジェルド","text":"……走るな、転ぶぞ。……いや。今日は、転んでもいいか。","face":"smile"}]],"bonds":[{"a":"rudeus","b":"sylphiette","n":3},{"a":"rudeus","b":"ruijerd","n":3}]},
   } },
   { id: "daily.10", no: 10, minCleared: 5, members: ["paul","sara","elinalise","roxy","rudeus"], skipAbsent: false, scene: {
     title: "雨の日の天幕", chapter: 11,
@@ -6514,9 +6581,8 @@ export const DAILY_TALKS: DailyTalk[] = [
       {"who":"クリフ","text":"……聞くくらいなら、いいが。","face":"sad"},
       {"who":"ルーデウス","text":"あの、エリナリーゼさん。相談所の料金は？","face":"normal"},
       {"who":"エリナリーゼ","text":"二回目からは、恋の話を一つ聞かせていただきますわ。……ルーデウス、あなたは何回目にしますの？","face":"smile"},
-      {"who":"ルーデウス","text":"……今日は見学で。","face":"sad"},
-      {"who":"エリナリーゼ","text":"ふふ。逃げても、看板は明日も立っていますわよ。","face":"smile"},
     ],
+    choice: {"options":["今日は見学にする","一つ話してみる"],"branches":[[{"who":"ルーデウス","text":"……今日は見学で。","face":"sad"},{"who":"エリナリーゼ","text":"ふふ。逃げても、看板は明日も立っていますわよ。","face":"smile"}],[{"who":"ルーデウス","text":"……では、一つだけ。昔、空回りしてばかりの男がいまして。今は、空回りしないように、ここで働いています。","face":"normal"},{"who":"エリナリーゼ","text":"……それは恋の話ではなく、立ち直りの話ですわね。でも、いいお話。おまけで、もう一回分無料にしてさしあげますわ。","face":"smile"},{"who":"クリフ","text":"……今の話は、少し分かる。","face":"normal","fx":{"mo":"nod"}}]],"bonds":[null,{"a":"rudeus","b":"elinalise","n":3}]},
   } },
   { id: "daily.15", no: 15, minCleared: 6, members: ["paul","cliff","zanoba","ghislaine","eris"], skipAbsent: false, scene: {
     title: "怪力くらべ", chapter: 11,
@@ -6937,15 +7003,8 @@ export const DAILY_TALKS: DailyTalk[] = [
       {"who":"ルーデウス","text":"トト、何か欲しいものがあるんですか。","face":"normal"},
       {"who":"トト","text":"……これ。青い髪留め。母ちゃん、髪が長いんだ。逃げてくるとき、留め具なくしちゃって。","face":"normal"},
       {"who":"トト","text":"でも、銅貨三枚だって。おれ、二枚しかない。水汲みを手伝って、ハンナおばちゃんにもらったやつ。","face":"sad"},
-      {"who":"サラ","text":"……おじさん。その髪留め、銅貨二枚。","face":"normal"},
-      {"who":"エリナリーゼ","text":"それと、笑顔をひとつ、おまけで。","face":"smile"},
-      {"who":"","text":"屋台の男は腕を組んでトトを見下ろし、それから大きく息を吐いた。青い髪留めは、銅貨二枚でトトの手に渡った。"},
-      {"who":"トト","text":"……ありがとう！ 母ちゃんに見せてくる！","face":"smile"},
-      {"who":"","text":"走っていく小さな背中を見送って、ハンナが鼻をすすった。"},
-      {"who":"ハンナ","text":"……まったく。あたしの渡した駄賃が、ちゃんと人のために使われたよ。","face":"normal"},
-      {"who":"サラ","text":"……今の値切りは、笑ってもよかった。","face":"smile"},
-      {"who":"エリナリーゼ","text":"でしょう？","face":"smile"},
     ],
+    choice: {"options":["一枚足してあげる","値切りの達人に任せる"],"branches":[[{"who":"ルーデウス","text":"……じゃあ、残りの一枚は僕が――","face":"normal"},{"who":"サラ","text":"待って。それはだめ。この子が自分で稼いだお金で買うから、意味があるの。","face":"normal"},{"who":"ルーデウス","text":"（……そうか。俺が出したら、贈り物が半分、俺のものになる）","face":"sad"},{"who":"サラ","text":"……おじさん。その髪留め、銅貨二枚。","face":"normal"},{"who":"エリナリーゼ","text":"それと、笑顔をひとつ、おまけで。","face":"smile"},{"who":"","text":"屋台の男は腕を組んでトトを見下ろし、それから大きく息を吐いた。青い髪留めは、銅貨二枚でトトの手に渡った。"},{"who":"トト","text":"……ありがとう！ 母ちゃんに見せてくる！","face":"smile"},{"who":"","text":"走っていく小さな背中を見送って、ハンナが鼻をすすった。"},{"who":"ハンナ","text":"……まったく。あたしの渡した駄賃が、ちゃんと人のために使われたよ。","face":"normal"},{"who":"サラ","text":"……今の値切りは、笑ってもよかった。","face":"smile"},{"who":"エリナリーゼ","text":"でしょう？","face":"smile"}],[{"who":"ルーデウス","text":"（ここは、さっきの二人の出番だ）","face":"normal"},{"who":"サラ","text":"……おじさん。その髪留め、銅貨二枚。","face":"normal"},{"who":"エリナリーゼ","text":"それと、笑顔をひとつ、おまけで。","face":"smile"},{"who":"","text":"屋台の男は腕を組んでトトを見下ろし、それから大きく息を吐いた。青い髪留めは、銅貨二枚でトトの手に渡った。"},{"who":"トト","text":"……ありがとう！ 母ちゃんに見せてくる！","face":"smile"},{"who":"","text":"走っていく小さな背中を見送って、ハンナが鼻をすすった。"},{"who":"ハンナ","text":"……まったく。あたしの渡した駄賃が、ちゃんと人のために使われたよ。","face":"normal"},{"who":"サラ","text":"……今の値切りは、笑ってもよかった。","face":"smile"},{"who":"エリナリーゼ","text":"でしょう？","face":"smile"}]],"bonds":[{"a":"rudeus","b":"sara","n":2},null]},
   } },
   { id: "daily.30", no: 30, minCleared: 6, members: ["elinalise","rudeus","cliff","zanoba"], skipAbsent: false, scene: {
     title: "家のない婚礼", chapter: 11,

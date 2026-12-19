@@ -43,6 +43,8 @@ export const ch10: Chapter = {
   enemies: [{
     cls: 'dragonGod', lv: 20, x: 9, y: 8, wps: ['dragonPalm'], ai: 'charge', boss: 'オルステッド', unkillable: true,
     st: { hp: 72, str: 9, mag: 18, skl: 24, spd: 12, lck: 10, def: 18, res: 15 },
+    // 段階変化（倒せない相手なので、HP が3/4を切ったとき）：追うのをやめ、近づいた者だけを打つ（hold。戦闘中⑩）
+    phase: { at: 0.75, ai: 'hold' },
   }],
   win: { type: 'survive', turns: 6, strictTurns: true },
   lose: { units: ['rudeus'] },
@@ -68,7 +70,9 @@ export const ch10: Chapter = {
       wolf(14, 20, 3, 'hold'), shade(16, 15, 1, 'hold'),
       ...wedges.map(({ tag, tile: [x, y] }): EnemyDef => ({ cls: 'crystal', lv: 6, x, y, wps: [], ai: 'guard', prefix: '', tag })),
       { cls: 'mage', lv: 20, x: 16, y: 2, wps: ['shadeBolt'], ai: 'guard', boss: '使徒', skills: ['muei'],
-        st: { hp: 51, str: 3, mag: 20, skl: 18, spd: 15, lck: 9, def: 14, res: 17 } },
+        st: { hp: 51, str: 3, mag: 20, skl: 18, spd: 15, lck: 9, def: 14, res: 17 },
+        // 第二形態：HP が半分を切ると、光の加護が裏返る。3マス以内の味方に5（倒しはしない）、以後の与ダメージ +2（戦闘中⑪）
+        phase: { rage: 2, blast: { r: 3, dmg: 5 } } },
     ],
     reinforce: wedgeWaves,
     bgm: { blue: 'map_final', boss: 'final_boss' },
@@ -87,6 +91,8 @@ export const ch10: Chapter = {
     { scene: 'ch10.battle6', when: { type: 'turn', turn: 8, phase: 'blue' } },
     { scene: 'ch10.battle7', when: { type: 'bossFight', boss: 'apostle' } },
     { scene: 'ch10.battle8', when: { type: 'bossDefeat', boss: 'apostle' } },
+    { scene: 'ch10.battle10', when: { type: 'bossHalf', boss: 'orsted' } },
+    { scene: 'ch10.battle11', when: { type: 'bossHalf', boss: 'apostle' } },
   ],
   ending: true,
 };

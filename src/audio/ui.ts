@@ -1,5 +1,5 @@
 // The small sound-settings button (title, map, camp) and its panel: BGM volume, effect volume, mute, and the
-// conversation staging level (会話の演出 ふつう／控えめ).
+// conversation staging level (会話の演出 ふつう／控えめ) and the voice blips (台詞の音 あり／なし).
 import { audio } from './engine';
 import { emoteCalm, setEmoteCalm } from '../ui/emote';
 
@@ -11,6 +11,7 @@ export function mountAudioUi() {
   const panel = document.getElementById('snd')!;
   const bgm = panel.querySelector<HTMLInputElement>('#sndBgm')!, sfx = panel.querySelector<HTMLInputElement>('#sndSfx')!;
   const mute = panel.querySelector<HTMLButtonElement>('#sndMute')!, emote = panel.querySelector<HTMLButtonElement>('#sndEmote')!;
+  const voice = panel.querySelector<HTMLButtonElement>('#sndVoice');
   const bgmV = panel.querySelector<HTMLElement>('#sndBgmV')!, sfxV = panel.querySelector<HTMLElement>('#sndSfxV')!;
   const sync = () => {
     const s = audio.settings;
@@ -20,6 +21,7 @@ export function mountAudioUi() {
     mute.textContent = s.mute ? '消音中（タップで解除）' : '消音する';
     emote.textContent = `会話の演出：${emoteCalm() ? '控えめ' : 'ふつう'}`;
     emote.setAttribute('aria-pressed', String(emoteCalm()));
+    if (voice) { voice.textContent = `台詞の音：${audio.voiceOn ? 'あり' : 'なし'}`; voice.setAttribute('aria-pressed', String(audio.voiceOn)); }
     panel.classList.toggle('muted', s.mute);
     for (const b of document.querySelectorAll<HTMLElement>('.sndBtn')) {
       b.innerHTML = (s.mute ? ICON_OFF : ICON_ON) + '<span>音</span>';
@@ -35,6 +37,8 @@ export function mountAudioUi() {
   mute.onclick = () => { audio.set({ mute: !audio.settings.mute }); sync(); };
   // 会話の演出：ふつう／控えめ（控えめ = 表情が変わったときの自動の動きなし、画面の揺れ・光を弱く）
   emote.onclick = () => { setEmoteCalm(!emoteCalm()); sync(); };
+  // 台詞の音（声の代わりの「ぽぽぽ」）：あり／なし
+  if (voice) voice.onclick = () => { audio.setVoice(!audio.voiceOn); sync(); };
   panel.querySelector<HTMLButtonElement>('#sndClose')!.onclick = close;
   panel.onclick = e => { if (e.target === panel) close(); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) close(); });

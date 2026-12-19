@@ -47,9 +47,11 @@ export const ch09: Chapter = {
     knight(14, 11, 0, 'guard'), knight(14, 13, 0, 'guard'),
     { cls: 'swordKing', lv: 18, x: 12, y: 4, wps: ['steelSword'], ai: 'guard', aiFrom: { turn: 7, ai: 'charge' },
       boss: 'ガル・ファリオン', retreatAt: 0.5, defeat: 'retreat', skills: ['swordGod'],
-      st: { hp: 54, str: 13, mag: 2, skl: 21, spd: 16, lck: 9, def: 12, res: 10 } },
+      st: { hp: 54, str: 13, mag: 2, skl: 21, spd: 16, lck: 9, def: 12, res: 10 },
+      phase: { at: 0.75, rage: 2 } }, // 段階変化（撤退が半分なので 3/4）：本気の剣（以後の与ダメージ +2。戦闘中⑩）
     { cls: 'mage', lv: 14, x: MANOR[0], y: MANOR[1], wps: ['fire'], ai: 'guard', boss: 'ダリウス', defeat: 'captured',
-      st: { hp: 34, str: 3, mag: 10, skl: 10, spd: 8, lck: 6, def: 9, res: 12 } },
+      st: { hp: 34, str: 3, mag: 10, skl: 10, spd: 8, lck: 6, def: 9, res: 12 },
+      phase: { call: [knight(13, -1, 2, 'hold'), bow(13, 1, 2, 'hold')] } }, // 段階変化：HP が半分を切ると、館の奥の近衛を呼ぶ（戦闘中⑪）
   ],
   reinforce: [{ turn: 3, units: [
     knight(13, 3, 7, 'target'), cavalry(14, 3, 6, 'hold'),
@@ -82,5 +84,7 @@ export const ch09: Chapter = {
     { scene: 'ch9.battle6', when: { type: 'bossDefeat', boss: 'gall' } },
     { scene: 'ch9.battle7', when: { type: 'bossFight', boss: 'darius' } },
     { scene: 'ch9.battle8', when: { type: 'bossDefeat', boss: 'darius' } },
+    { scene: 'ch9.battle10', when: { type: 'bossHalf', boss: 'gall' } },
+    { scene: 'ch9.battle11', when: { type: 'bossHalf', boss: 'darius' } },
   ],
 };

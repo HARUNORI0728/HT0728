@@ -10,6 +10,7 @@
 //   (`current`, `log`) still follows the game so tests can check which track would play.
 import { BGM_FILES } from '../audio-manifest';
 import { playSfx, type Sfx } from './sfx';
+import { babbleNotes, playBabble, type BabbleVoice } from './babble';
 import { SONGS } from './songs';
 import { compile, type Compiled } from './theory';
 import { buildMix, playDrum, playNote, type Mix } from './voices';
@@ -17,6 +18,7 @@ import type { Drum, Inst } from './theory';
 
 export interface AudioSettings { bgm: number; sfx: number; mute: boolean }
 const KEY = 'fittoa-audio-v1';
+const VOICE_KEY = 'fittoa-voice';
 export const DEFAULT_SETTINGS: AudioSettings = { bgm: 45, sfx: 55, mute: false };
 const LOOKAHEAD = 0.3, TICK_MS = 40, XFADE = 1.4;
 const fast = () => typeof window !== 'undefined' && !!(window as any).__fast;
@@ -132,12 +134,18 @@ export class Engine {
   private failed = new Set<string>();
   private duck = 1;
   private lastSfx = new Map<Sfx, number>();
+  /** 台詞の音（声の代わり）：あり／なし（端末に保存）。鳴っている台詞の音の系統（次の台詞で止める）。 */
+  voiceOn = true;
+  /** 台詞の音を鳴らした記録（テスト用。最大100）。who = 話者、n = 音の数、base = 基準の高さ。 */
+  readonly voiceLog: { who: string; n: number; base: number }[] = [];
+  private voiceBus: GainNode | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastTick = 0;
   private hidden = false;
 
   constructor() {
     try { const j = localStorage.getItem(KEY); if (j) { const d = JSON.parse(j); this.settings = { bgm: num(d.bgm, DEFAULT_SETTINGS.bgm), sfx: num(d.sfx, DEFAULT_SETTINGS.sfx), mute: !!d.mute }; } } catch { /* storage unavailable */ }
+    try { this.voiceOn = localStorage.getItem(VOICE_KEY) !== 'off'; } catch { /* storage unavailable */ }
   }
 
   // ---------- setup ----------
@@ -315,6 +323,32 @@ export class Engine {
     this.lastSfx.set(name, now);
     this.sfxLog.push(name); if (this.sfxLog.length > 200) this.sfxLog.shift();
     playSfx(this.ac, this.mix.sfx, this.mix.reverb, name, now + 0.005);
+  }
+
+  // ---------- 台詞の音 ----------
+  /** 台詞の音：あり／なしを切り替える（端末に保存）。 */
+  setVoice(on: boolean) {
+    this.voiceOn = on;
+    try { localStorage.setItem(VOICE_KEY, on ? 'on' : 'off'); } catch { /* lasts for this visit */ }
+    if (!on) this.hush();
+  }
+  /** 台詞の音を鳴らす（前の台詞の音は止める）。quick = 速度「はやい」。消音・なし・__fast では鳴らさない。 */
+  babble(who: string, text: string, v: BabbleVoice, quick = false) {
+    this.hush();
+    if (!this.voiceOn || !this.ready || !this.mix || !this.ac || this.settings.mute || this.settings.sfx <= 0) return;
+    const notes = babbleNotes(text, v, quick);
+    if (!notes.length) return;
+    this.voiceBus = playBabble(this.ac, this.mix.sfx, notes, v, this.ac.currentTime + 0.02);
+    this.voiceLog.push({ who, n: notes.length, base: v.base }); if (this.voiceLog.length > 100) this.voiceLog.shift();
+  }
+  /** 鳴っている台詞の音をすぐ止める（次の台詞・会話の終わり・飛ばす）。 */
+  hush() {
+    const b = this.voiceBus;
+    this.voiceBus = null;
+    if (!b || !this.ac) return;
+    const now = this.ac.currentTime;
+    b.gain.cancelScheduledValues(now); b.gain.setValueAtTime(b.gain.value, now); b.gain.setTargetAtTime(0, now, 0.015);
+    setTimeout(() => { try { b.disconnect(); } catch { /* already gone */ } }, 300);
   }
 
   // ---------- scheduler ----------
